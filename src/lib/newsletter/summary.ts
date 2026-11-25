@@ -1,5 +1,5 @@
 import type { NewsletterBlock } from "./blocks";
-import { agendaEvents, type RenderContext } from "./render";
+import { agendaEvents, perksPartners, type RenderContext } from "./render";
 
 export const shortDate = (date: string) => {
   const [y, m, d] = date.split("-").map(Number);
@@ -22,8 +22,17 @@ export function blockSummary(block: NewsletterBlock, ctx: RenderContext | undefi
       const n = ctx ? agendaEvents(block, ctx.events).filter((e) => !block.excluded.includes(e.id)).length : 0;
       return { title: "Agenda", desc: `${n} événement${n > 1 ? "s" : ""} du ${shortDate(block.from)} au ${shortDate(block.to)}, liens de réservation automatiques` };
     }
-    case "perks":
-      return { title: "Carte LOOM & partenaires", desc: "Avantages de la carte + logos, lien vers la page Partenaires" };
+    case "meetups": {
+      const n = ctx?.meetups.length ?? 0;
+      return { title: "Rendez-vous réguliers", desc: n ? `${n} rendez-vous repris de l'admin Événements` : "Aucun rendez-vous régulier : le bloc n'apparaît pas" };
+    }
+    case "perks": {
+      const n = ctx ? perksPartners(block, ctx.partners).length : 0;
+      return {
+        title: "Carte LOOM & partenaires",
+        desc: `Avantages de la carte, ${block.partnerIds === null ? "6 premiers logos" : `${n} logo${n > 1 ? "s" : ""} choisi${n > 1 ? "s" : ""}`}, lien vers la page Partenaires`,
+      };
+    }
     case "shop":
       return { title: `Boutique : ${block.title}`, desc: "Photo, prix France / UE, bouton « Je craque »" };
     case "signature":

@@ -13,6 +13,7 @@
  *   le service d'envoi n'en fournit pas).
  */
 import type { NewsletterBlock } from "./blocks";
+import type { RegularMeetup } from "@/lib/regularMeetups";
 
 export type NlEvent = {
   id: string;
@@ -30,7 +31,7 @@ export type NlEvent = {
   code: string | null;
 };
 export type NlArticle = { id: string; title: string; slug: string; excerpt: string | null; image: string | null };
-export type NlPartner = { name: string; logo: string | null };
+export type NlPartner = { id: string; name: string; logo: string | null };
 
 export type RenderContext = {
   /** Adresse du site (liens, logo) */
@@ -38,6 +39,8 @@ export type RenderContext = {
   events: NlEvent[];
   articles: NlArticle[];
   partners: NlPartner[];
+  /** Rendez-vous réguliers (admin Événements) */
+  meetups: RegularMeetup[];
   membershipUrl: string;
   shopUrl: string;
   /** Chemin relatif (/gallery/…) → URL absolue de l'image */
@@ -66,6 +69,8 @@ const C = {
   freeBg: "#E7F2E3",
   freeFg: "#2F6B2F",
   footer: "#CDBBA6",
+  /** En-tête clair (le brun très foncé de la maquette était trop sombre) */
+  header: "#FEE6B8",
 };
 const FONT = "Figtree, Arial, Helvetica, sans-serif";
 const FLAG = ["#623804", "#D56300", "#FEDD63", "#FEE6B8", "#FFFFFF", "#555555", "#000000"];
@@ -159,9 +164,10 @@ function renderFeatured(block: Extract<NewsletterBlock, { type: "featured" }>, c
   );
 }
 
+/** Événements de la période, plus ceux ajoutés à la main (autre date), par date. */
 export function agendaEvents(block: Extract<NewsletterBlock, { type: "agenda" }>, events: NlEvent[]): NlEvent[] {
   return events
-    .filter((e) => e.date >= block.from && e.date <= block.to)
+    .filter((e) => (e.date >= block.from && e.date <= block.to) || block.extra.includes(e.id))
     .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? "").localeCompare(b.time ?? ""));
 }
 
@@ -213,39 +219,71 @@ function renderAgenda(block: Extract<NewsletterBlock, { type: "agenda" }>, ctx: 
   );
 }
 
+/** Partenaires dont le logo est affiché : ceux choisis, sinon les 6 premiers ayant un logo. */
+export function perksPartners(block: Extract<NewsletterBlock, { type: "perks" }>, partners: NlPartner[]): NlPartner[] {
+  return block.partnerIds === null ? partners.filter((p) => p.logo).slice(0, 6) : partners.filter((p) => block.partnerIds!.includes(p.id));
+}
+
+const LOGOS_PER_ROW = 6;
+
 function renderPerks(block: Extract<NewsletterBlock, { type: "perks" }>, ctx: RenderContext): string {
   const perks = block.perks.filter((p) => p.text.trim());
+  // Deux avantages par ligne, cases de même hauteur : émoji dans sa colonne, texte centré à côté
+  const perkCell = (p: { icon: string; text: string }) =>
+    `<td class="nl-col" width="50%" valign="top" style="padding:5px;height:100%"><table role="presentation" width="100%" height="64" cellpadding="0" cellspacing="0" border="0" style="height:64px;border-radius:12px;background:#7A4A16;border-collapse:separate"><tr>
+      <td width="40" align="center" valign="middle" style="width:40px;padding-left:10px;font-size:22px;line-height:1">${esc(p.icon)}</td>
+      <td valign="middle" style="padding:8px 12px 8px 8px;font-family:${FONT};font-size:15px;line-height:1.3;color:#F3E3CC">${esc(p.text)}</td>
+    </tr></table></td>`;
   const perkRows: string[] = [];
   for (let i = 0; i < perks.length; i += 2) {
-    perkRows.push(
-      `<tr>${perks
-        .slice(i, i + 2)
-        .map(
-          (p) =>
-            `<td width="50%" valign="middle" style="padding:5px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:12px 14px;border-radius:12px;background:#7A4A16;font-family:${FONT};font-size:15px;color:#F3E3CC"><span style="font-size:20px">${esc(p.icon)}</span>&nbsp; ${esc(p.text)}</td></tr></table></td>`,
-        )
-        .join("")}${perks.length - i === 1 ? '<td width="50%"></td>' : ""}</tr>`,
-    );
+    const pair = perks.slice(i, i + 2);
+    perkRows.push(`<tr>${pair.map(perkCell).join("")}${pair.length === 1 ? '<td width="50%"></td>' : ""}</tr>`);
   }
-  const logos = ctx.partners.filter((p) => p.logo).slice(0, 6);
-  const logoRow = logos.length
-    ? `${eyebrow(block.partnersTitle || "Nos partenaires", C.yellow)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${logos
-        .map(
-          (p) =>
-            `<td width="16%" align="center" valign="middle" style="padding:4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" valign="middle" height="64" style="height:64px;border-radius:12px;background:#FFFFFF;padding:6px"><img src="${safeUrl(ctx.imageUrl(p.logo!))}" alt="${esc(p.name)}" width="56" style="display:block;max-width:56px;max-height:52px;width:auto;height:auto;border:0"></td></tr></table></td>`,
-        )
-        .join("")}${'<td width="16%" style="padding:4px"></td>'.repeat(6 - logos.length)}</tr></table>`
+  const shown = perksPartners(block, ctx.partners);
+  const tile = (p: NlPartner) =>
+    `<td class="nl-logo" width="16%" align="center" valign="middle" style="padding:4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="nl-logo-tile" align="center" valign="middle" height="64" style="height:64px;border-radius:12px;background:#FFFFFF;padding:6px">${
+      p.logo
+        ? `<img src="${safeUrl(ctx.imageUrl(p.logo))}" alt="${esc(p.name)}" width="56" class="nl-logo-img" style="display:block;max-width:56px;max-height:52px;width:auto;height:auto;border:0">`
+        : `<span class="nl-logo-name" style="font-family:${FONT};font-size:11px;font-weight:700;line-height:1.2;color:${C.dark}">${esc(p.name)}</span>`
+    }</td></tr></table></td>`;
+  const logoRows: string[] = [];
+  for (let i = 0; i < shown.length; i += LOGOS_PER_ROW) {
+    const row = shown.slice(i, i + LOGOS_PER_ROW);
+    logoRows.push(`<tr>${row.map(tile).join("")}${'<td width="16%" style="padding:4px"></td>'.repeat(LOGOS_PER_ROW - row.length)}</tr>`);
+  }
+  const logoBlock = shown.length
+    ? `${eyebrow(block.partnersTitle || "Nos partenaires", C.yellow)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${logoRows.join("")}</table>`
     : "";
   const count = ctx.partners.length;
   return section(
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.brown};border-radius:18px;border-collapse:separate"><tr><td style="padding:24px">
-      <p style="margin:0 0 10px;font-family:${FONT};font-size:22px;font-weight:800;color:#FFFFFF">Votre carte LOOM, c'est…</p>
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.brown};border-radius:18px;border-collapse:separate"><tr><td style="padding:24px 19px">
+      <p style="margin:0 5px 10px;font-family:${FONT};font-size:22px;font-weight:800;color:#FFFFFF">Votre carte LOOM, c'est…</p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${perkRows.join("")}</table>
       <div style="height:14px;line-height:14px;font-size:0">&nbsp;</div>
-      ${logoRow}
+      <div style="padding:0 5px">${logoBlock}</div>
       <div style="height:16px;line-height:16px;font-size:0">&nbsp;</div>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="border-radius:999px;background:${C.yellow}"><a href="${safeUrl(`${ctx.origin}/partners`)}" style="display:block;padding:13px 18px;font-family:${FONT};font-size:15px;font-weight:800;color:${C.dark};text-decoration:none">${count > 1 ? `Les ${count} partenaires et leurs avantages →` : "Nos partenaires et leurs avantages →"}</a></td></tr></table>
     </td></tr></table>`,
+  );
+}
+
+function renderMeetups(block: Extract<NewsletterBlock, { type: "meetups" }>, ctx: RenderContext): string {
+  if (ctx.meetups.length === 0) return "";
+  const rows = ctx.meetups
+    .map((m) => {
+      const when = [m.day, m.time].filter(Boolean).map(esc).join("<br>");
+      return `<tr><td style="padding:0 0 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FFFFFF;border:1px solid ${C.border};border-radius:16px;border-collapse:separate"><tr>
+        <td width="110" valign="middle" style="width:110px;padding:12px 0 12px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="padding:8px 6px;border-radius:12px;background:#FEE6B8;font-family:${FONT};font-size:13px;font-weight:800;line-height:1.25;color:${C.dark}">${when}</td></tr></table></td>
+        <td valign="middle" style="padding:12px 14px;font-family:${FONT}">
+          <span style="display:block;font-size:16px;font-weight:800;line-height:1.25;color:${C.ink}">${esc(m.title)}</span>
+          ${m.text ? `<span style="display:block;margin-top:2px;font-size:14px;line-height:1.4;color:${C.muted}">${esc(m.text)}</span>` : ""}
+        </td>
+      </tr></table></td></tr>`;
+    })
+    .join("");
+  return section(
+    `${eyebrow(block.title || "Nos rendez-vous réguliers")}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows}</table>
+    <p style="margin:4px 4px 0;font-family:${FONT};font-size:13px;line-height:1.5;color:${C.muted}">Entrée libre, chaque mois, sans réservation.</p>`,
   );
 }
 
@@ -298,6 +336,8 @@ function renderBlock(block: NewsletterBlock, ctx: RenderContext): string {
       return renderFeatured(block, ctx);
     case "agenda":
       return renderAgenda(block, ctx);
+    case "meetups":
+      return renderMeetups(block, ctx);
     case "perks":
       return renderPerks(block, ctx);
     case "shop":
@@ -355,6 +395,12 @@ export function renderNewsletter(input: RenderInput, ctx: RenderContext): string
     .nl-outer { padding: 12px 0 !important; }
     .nl-pad { padding-left: 16px !important; padding-right: 16px !important; }
     .nl-thumb { display: none !important; }
+    /* Avantages de la carte : une seule colonne ; logos plus petits (6 par ligne) */
+    .nl-col { display: block !important; width: 100% !important; box-sizing: border-box; }
+    .nl-logo { padding: 2px !important; }
+    .nl-logo-tile { height: 46px !important; padding: 3px !important; border-radius: 8px !important; }
+    .nl-logo-img { max-width: 38px !important; max-height: 38px !important; }
+    .nl-logo-name { font-size: 8px !important; }
   }
 </style>
 </head>
@@ -364,12 +410,12 @@ export function renderNewsletter(input: RenderInput, ctx: RenderContext): string
 <tr><td class="nl-outer" align="center" style="padding:28px 12px">
   <p style="margin:0 0 12px;font-family:${FONT};font-size:12px;color:${C.muted};text-align:center">${esc(input.preheader)}<!--mirror-->${input.preheader.trim() ? " · " : ""}<a href="{{MIRROR_URL}}" style="color:${C.muted}">Voir dans le navigateur</a><!--/mirror--></p>
   <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:${C.card};border-radius:20px;overflow:hidden;border-collapse:separate">
-    <tr><td class="nl-pad" style="background:${C.dark};padding:28px 32px 26px">
+    <tr><td class="nl-pad" style="background:${C.header};padding:28px 32px 26px">
       <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
         <td width="64" valign="middle"><img src="${safeUrl(logo)}" alt="LOOM" width="64" height="64" style="display:block;width:64px;height:64px;border-radius:16px;border:0"></td>
         <td valign="middle" style="padding-left:18px;font-family:${FONT}">
-          ${input.periodLabel.trim() ? `<span style="display:block;font-size:13px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${C.yellow}">${esc(input.periodLabel)}</span>` : ""}
-          <span style="display:block;font-size:34px;line-height:1.1;font-weight:800;color:#FFFFFF">La Bearsletter</span>
+          ${input.periodLabel.trim() ? `<span style="display:block;font-size:13px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:${C.accent}">${esc(input.periodLabel)}</span>` : ""}
+          <span style="display:block;font-size:34px;line-height:1.1;font-weight:800;color:${C.dark}">La Bearsletter</span>
         </td>
       </tr></table>
     </td></tr>
@@ -378,7 +424,8 @@ export function renderNewsletter(input: RenderInput, ctx: RenderContext): string
     ${flagStripe()}
     <tr><td class="nl-pad" align="center" style="background:${C.dark};padding:24px 32px;text-align:center;font-family:${FONT};font-size:13px;line-height:1.6;color:${C.footer}">
       <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto 14px"><tr>${social}</tr></table>
-      LOOM – Les Ours Occitanie Montpellier · 49 rue du Faubourg Saint-Jaumes, 34000 Montpellier<br>
+      <strong style="color:#FFFFFF">LOOM – Les Ours Occitanie Montpellier</strong><br>
+      49 rue du Faubourg Saint-Jaumes, 34000&nbsp;Montpellier<br><br>
       Vous recevez cet e-mail car vous êtes adhérent de LOOM. Les codes adhérents sont réservés aux membres de l'association : merci de ne pas les partager.<br>
       <a href="${UNSUBSCRIBE_PLACEHOLDER}" style="color:${C.yellow}">Se désinscrire</a>
     </td></tr>

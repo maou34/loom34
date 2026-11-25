@@ -14,11 +14,22 @@ export type AgendaBlock = {
   from: string;
   to: string;
   excluded: string[];
+  /** Événements d'une autre date ajoutés à la main */
+  extra: string[];
   /** Pastille verte facultative par événement : « Entrée libre », « Boisson offerte avec la carte »… */
   notes: Record<string, string>;
   showCodes: boolean;
 };
-export type PerksBlock = { id: string; type: "perks"; perks: { icon: string; text: string }[]; partnersTitle: string };
+/** « Nos rendez-vous réguliers » : repris de l'admin Événements (site_settings.regular_meetups). */
+export type MeetupsBlock = { id: string; type: "meetups"; title: string };
+export type PerksBlock = {
+  id: string;
+  type: "perks";
+  perks: { icon: string; text: string }[];
+  partnersTitle: string;
+  /** Partenaires dont le logo est affiché ; null = les 6 premiers ayant un logo */
+  partnerIds: string[] | null;
+};
 export type ShopBlock = { id: string; type: "shop"; title: string; text: string; priceFr: string; priceEu: string; url: string; image: string };
 export type SignatureBlock = { id: string; type: "signature"; line1: string; line2: string; team: string; cta: string };
 export type TextBlock = { id: string; type: "text"; title: string; text: string };
@@ -30,6 +41,7 @@ export type NewsletterBlock =
   | EditoBlock
   | FeaturedBlock
   | AgendaBlock
+  | MeetupsBlock
   | PerksBlock
   | ShopBlock
   | SignatureBlock
@@ -43,6 +55,7 @@ export const BLOCK_META: Record<BlockType, { icon: string; label: string }> = {
   edito: { icon: "✍️", label: "Édito" },
   featured: { icon: "⭐", label: "À la une" },
   agenda: { icon: "📅", label: "Agenda" },
+  meetups: { icon: "🍻", label: "Rendez-vous réguliers" },
   perks: { icon: "🤝", label: "Carte LOOM & partenaires" },
   shop: { icon: "👕", label: "Boutique" },
   signature: { icon: "🐻", label: "Signature" },
@@ -53,15 +66,15 @@ export const BLOCK_META: Record<BlockType, { icon: string; label: string }> = {
 };
 
 /** Blocs proposés par « Ajouter un bloc » (les autres font partie du modèle de départ). */
-export const ADDABLE_BLOCKS: BlockType[] = ["text", "article", "image", "button", "featured", "agenda", "perks", "shop", "signature", "edito"];
+export const ADDABLE_BLOCKS: BlockType[] = ["text", "article", "image", "button", "featured", "agenda", "meetups", "perks", "shop", "signature", "edito"];
 
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2));
 
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-/** Période par défaut de l'agenda : d'aujourd'hui à la fin du mois suivant. */
+/** Période par défaut de l'agenda : le mois suivant, du 1er au dernier jour. */
 export function defaultPeriod(now = new Date()): { from: string; to: string } {
-  return { from: isoDay(now), to: isoDay(new Date(now.getFullYear(), now.getMonth() + 2, 0)) };
+  return { from: isoDay(new Date(now.getFullYear(), now.getMonth() + 1, 1)), to: isoDay(new Date(now.getFullYear(), now.getMonth() + 2, 0)) };
 }
 
 export function newBlock(type: BlockType): NewsletterBlock {
@@ -72,7 +85,9 @@ export function newBlock(type: BlockType): NewsletterBlock {
     case "featured":
       return { id, type, eventId: null, text: "", showCode: true };
     case "agenda":
-      return { id, type, ...defaultPeriod(), excluded: [], notes: {}, showCodes: true };
+      return { id, type, ...defaultPeriod(), excluded: [], extra: [], notes: {}, showCodes: true };
+    case "meetups":
+      return { id, type, title: "Nos rendez-vous réguliers" };
     case "perks":
       return {
         id,
@@ -84,6 +99,7 @@ export function newBlock(type: BlockType): NewsletterBlock {
           { icon: "🏷️", text: "Des réductions chez nos partenaires" },
         ],
         partnersTitle: "Nos partenaires",
+        partnerIds: null,
       };
     case "shop":
       return {
@@ -118,15 +134,22 @@ export function newBlock(type: BlockType): NewsletterBlock {
 
 /** Modèle de départ d'une nouvelle newsletter (ordre de la maquette). */
 export function defaultBlocks(): NewsletterBlock[] {
-  return (["edito", "featured", "agenda", "perks", "shop", "signature"] as BlockType[]).map(newBlock);
+  return (["edito", "featured", "agenda", "meetups", "perks", "shop", "signature"] as BlockType[]).map(newBlock);
 }
 
 /** Lecture tolérante du JSON stocké (blocs inconnus ignorés). */
 export function parseBlocks(raw: unknown): NewsletterBlock[] {
   if (!Array.isArray(raw)) return [];
-  return raw.filter(
-    (b): b is NewsletterBlock => !!b && typeof b === "object" && typeof (b as { type?: unknown }).type === "string" && (b as { type: string }).type in BLOCK_META,
-  );
+  return raw
+    .filter(
+      (b): b is NewsletterBlock => !!b && typeof b === "object" && typeof (b as { type?: unknown }).type === "string" && (b as { type: string }).type in BLOCK_META,
+    )
+    .map((b) => {
+      // Champs ajoutés après coup : valeurs par défaut pour les brouillons plus anciens
+      if (b.type === "agenda") return { ...b, extra: Array.isArray(b.extra) ? b.extra : [] };
+      if (b.type === "perks") return { ...b, partnerIds: Array.isArray(b.partnerIds) ? b.partnerIds : null };
+      return b;
+    });
 }
 
 const MONTHS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];

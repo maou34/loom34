@@ -5,6 +5,7 @@ import { getImageUrl } from "@/config";
 import { DEFAULT_MEMBERSHIP_URL, DEFAULT_SHOP_URL } from "@/hooks/useSiteSettings";
 import { getHelloAssoFormUrl, type TicketingInfo } from "@/lib/ticketing";
 import { todayISO } from "@/lib/eventDates";
+import { parseRegularMeetups } from "@/lib/regularMeetups";
 import type { NlEvent, RenderContext } from "./render";
 
 export type Campaign = Tables<"newsletter_campaigns">;
@@ -74,8 +75,8 @@ export function useNewsletterContext() {
           .order("date"),
         db.from("event_member_codes").select("event_id, code"),
         db.from("articles").select("id, title, slug, excerpt, image").eq("published", true).order("date", { ascending: false }).limit(30),
-        db.from("partners").select("name, logo").order("name"),
-        db.from("site_settings").select("shop_url, membership_url").eq("id", 1).maybeSingle(),
+        db.from("partners").select("id, name, logo").order("name"),
+        db.from("site_settings").select("shop_url, membership_url, regular_meetups").eq("id", 1).maybeSingle(),
       ]);
       for (const r of [events, codes, articles, partners, settings]) if (r.error) throw asError(r.error);
 
@@ -101,6 +102,7 @@ export function useNewsletterContext() {
         events: nlEvents,
         articles: articles.data ?? [],
         partners: partners.data ?? [],
+        meetups: parseRegularMeetups(settings.data?.regular_meetups),
         membershipUrl: settings.data?.membership_url || DEFAULT_MEMBERSHIP_URL,
         shopUrl: settings.data?.shop_url || DEFAULT_SHOP_URL,
         imageUrl: (path) => (path.startsWith("/loom_logo") || path.startsWith("/logo") ? `${origin}${path}` : getImageUrl(path)),

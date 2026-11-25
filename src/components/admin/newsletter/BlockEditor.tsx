@@ -8,6 +8,7 @@ import { getImageUrl } from "@/config";
 import { todayISO } from "@/lib/eventDates";
 import type { NewsletterBlock } from "@/lib/newsletter/blocks";
 import { agendaEvents, type RenderContext } from "@/lib/newsletter/render";
+import { meetupWhenShort } from "@/lib/regularMeetups";
 import { shortDate } from "@/lib/newsletter/summary";
 
 
@@ -78,8 +79,13 @@ export default function BlockEditor({ block, onChange, ctx }: { block: Newslette
 
     case "agenda": {
       const items = agendaEvents(block, ctx.events);
-      const toggle = (eventId: string, included: boolean) =>
-        set({ excluded: included ? block.excluded.filter((x) => x !== eventId) : [...block.excluded, eventId] });
+      const inRange = (date: string) => date >= block.from && date <= block.to;
+      // Une case décochée retire un événement de la période ; pour un événement d'une autre date, elle l'enlève de la liste
+      const toggle = (eventId: string, date: string, included: boolean) =>
+        inRange(date)
+          ? set({ excluded: included ? block.excluded.filter((x) => x !== eventId) : [...block.excluded, eventId] })
+          : set({ extra: block.extra.filter((x) => x !== eventId) });
+      const others = ctx.events.filter((e) => e.date >= todayISO() && !inRange(e.date) && !block.extra.includes(e.id));
       return (
         <div className="space-y-3">
           <fieldset className="space-y-1.5">
@@ -94,13 +100,16 @@ export default function BlockEditor({ block, onChange, ctx }: { block: Newslette
           ) : (
             <ul className="space-y-2">
               {items.map((e) => {
-                const included = !block.excluded.includes(e.id);
+                const included = !inRange(e.date) || !block.excluded.includes(e.id);
                 return (
                   <li key={e.id} className={`rounded-lg bg-loom-surface-2 p-2.5 ${included ? "" : "opacity-60"}`}>
                     <label className="flex items-center gap-3">
-                      <input type="checkbox" className={checkbox} checked={included} onChange={(ev) => toggle(e.id, ev.target.checked)} />
+                      <input type="checkbox" className={checkbox} checked={included} onChange={(ev) => toggle(e.id, e.date, ev.target.checked)} />
                       <span className="w-14 flex-none font-bold text-orange-800">{shortDate(e.date)}</span>
-                      <span className="min-w-0 flex-1">{e.title}</span>
+                      <span className="min-w-0 flex-1">
+                        {e.title}
+                        {!inRange(e.date) && <span className="ml-2 rounded-full bg-loom-surface px-2 py-0.5 text-xs text-loom-text-muted">autre date</span>}
+                      </span>
                       {e.code ? <CodeChip code={e.code} /> : <span className="flex-none text-xs text-loom-text-muted">sans code</span>}
                     </label>
                     {included && (
@@ -117,6 +126,23 @@ export default function BlockEditor({ block, onChange, ctx }: { block: Newslette
               })}
             </ul>
           )}
+          {others.length > 0 && (
+            <Field id={id("extra")} label="Ajouter un événement d'une autre date">
+              <select
+                id={id("extra")}
+                className={select}
+                value=""
+                onChange={(e) => e.target.value && set({ extra: [...block.extra, e.target.value] })}
+              >
+                <option value="">— Choisir un événement publié à venir —</option>
+                {others.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {shortDate(e.date)} · {e.title}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
           <label className="flex items-center gap-3">
             <input type="checkbox" className={checkbox} checked={block.showCodes} onChange={(e) => set({ showCodes: e.target.checked })} />
             <span>Afficher les codes adhérents</span>
@@ -132,7 +158,38 @@ export default function BlockEditor({ block, onChange, ctx }: { block: Newslette
       );
     }
 
-    case "perks":
+    case "meetups":
+      return (
+        <div className="space-y-3">
+          <Field id={id("title")} label="Titre">
+            <Input id={id("title")} value={block.title} onChange={(e) => set({ title: e.target.value })} />
+          </Field>
+          {ctx.meetups.length ? (
+            <ul className="space-y-1.5 rounded-lg bg-loom-surface-2 p-3 text-sm">
+              {ctx.meetups.map((m, i) => (
+                <li key={i}>
+                  <span className="font-bold text-orange-800">{meetupWhenShort(m)}</span> · {m.title}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="rounded-lg bg-loom-surface-2 p-3 text-sm text-loom-text-muted">Aucun rendez-vous régulier : le bloc n'apparaît pas dans l'e-mail.</p>
+          )}
+          <p className="text-xs text-loom-text-muted">
+            Repris de{" "}
+            <Link to="/admin/events" className="underline">
+              Événements → Rendez-vous réguliers
+            </Link>{" "}
+            (les mêmes que sur l'accueil du site).
+          </p>
+        </div>
+      );
+
+    case "perks": {
+      const withLogo = ctx.partners.filter((p) => p.logo);
+      const chosen = block.partnerIds ?? withLogo.slice(0, 6).map((p) => p.id);
+      const togglePartner = (pid: string, on: boolean) =>
+        set({ partnerIds: on ? ctx.partners.filter((p) => p.id === pid || chosen.includes(p.id)).map((p) => p.id) : chosen.filter((x) => x !== pid) });
       return (
         <div className="space-y-3">
           <fieldset className="space-y-2">
@@ -154,11 +211,43 @@ export default function BlockEditor({ block, onChange, ctx }: { block: Newslette
               </div>
             ))}
           </fieldset>
-          <Field id={id("ptitle")} label="Titre au-dessus des logos" hint="Les 6 premiers logos de partenaires (par ordre alphabétique) et le nombre total de partenaires sont repris automatiquement.">
+          <Field id={id("ptitle")} label="Titre au-dessus des logos">
             <Input id={id("ptitle")} value={block.partnersTitle} onChange={(e) => set({ partnersTitle: e.target.value })} />
           </Field>
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">Partenaires affichés ({chosen.length})</legend>
+            <div className="flex flex-wrap gap-2 text-sm">
+              <button type="button" className="rounded-md border px-2.5 py-1 hover:bg-loom-surface-2" onClick={() => set({ partnerIds: ctx.partners.map((p) => p.id) })}>
+                Tous
+              </button>
+              <button type="button" className="rounded-md border px-2.5 py-1 hover:bg-loom-surface-2" onClick={() => set({ partnerIds: [] })}>
+                Aucun
+              </button>
+              <button type="button" className="rounded-md border px-2.5 py-1 hover:bg-loom-surface-2" onClick={() => set({ partnerIds: null })}>
+                Les 6 premiers (automatique)
+              </button>
+            </div>
+            <ul className="grid max-h-72 gap-1.5 overflow-y-auto rounded-lg bg-loom-surface-2 p-2 sm:grid-cols-2">
+              {ctx.partners.map((p) => (
+                <li key={p.id}>
+                  <label className="flex items-center gap-2 rounded-md p-1.5 hover:bg-loom-surface">
+                    <input type="checkbox" className={checkbox} checked={chosen.includes(p.id)} onChange={(e) => togglePartner(p.id, e.target.checked)} />
+                    {p.logo ? <img src={getImageUrl(p.logo)} alt="" className="h-7 w-7 flex-none rounded bg-white object-contain" /> : <span className="h-7 w-7 flex-none rounded bg-white" />}
+                    <span className="min-w-0 truncate text-sm">{p.name}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-loom-text-muted">
+              {block.partnerIds === null
+                ? "Automatique : les 6 premiers partenaires (ordre alphabétique) qui ont un logo. Cocher ou décocher passe en choix manuel."
+                : "Choix manuel, 6 logos par ligne. Un partenaire sans logo apparaît avec son nom."}{" "}
+              Le bouton mène à la page Partenaires et donne leur nombre total.
+            </p>
+          </fieldset>
         </div>
       );
+    }
 
     case "shop":
       return (
