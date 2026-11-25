@@ -71,8 +71,8 @@ const C = {
   freeBg: "#E7F2E3",
   freeFg: "#2F6B2F",
   footer: "#CDBBA6",
-  /** En-tête : même fond crème que le corps de l'e-mail (le brun de la maquette était trop sombre) */
-  header: "#FBF8F2",
+  /** En-tête : même brun que le pied de l'e-mail */
+  header: "#2A1A0C",
 };
 const FONT = "Figtree, Arial, Helvetica, sans-serif";
 const FLAG = ["#623804", "#D56300", "#FEDD63", "#FEE6B8", "#FFFFFF", "#555555", "#000000"];
@@ -428,8 +428,8 @@ export function renderNewsletter(input: RenderInput, ctx: RenderContext): string
       <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
         <td width="64" valign="middle"><img src="${safeUrl(logo)}" alt="LOOM" width="64" height="64" style="display:block;width:64px;height:64px;border-radius:16px;border:0"></td>
         <td valign="middle" style="padding-left:18px;font-family:${FONT}">
-          ${input.periodLabel.trim() ? `<span style="display:block;font-size:13px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:${C.accent}">${esc(input.periodLabel)}</span>` : ""}
-          <span style="display:block;font-size:34px;line-height:1.1;font-weight:800;color:${C.dark}">La Bearsletter</span>
+          ${input.periodLabel.trim() ? `<span style="display:block;font-size:13px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:${C.yellow}">${esc(input.periodLabel)}</span>` : ""}
+          <span style="display:block;font-size:34px;line-height:1.1;font-weight:800;color:#FFFFFF">La Bearsletter</span>
         </td>
       </tr></table>
     </td></tr>
