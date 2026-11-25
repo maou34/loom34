@@ -13,6 +13,7 @@
  *   le service d'envoi n'en fournit pas).
  */
 import type { NewsletterBlock } from "./blocks";
+import { markdownToEmailHtml } from "./markdown";
 import type { RegularMeetup } from "@/lib/regularMeetups";
 
 export type NlEvent = {
@@ -84,20 +85,8 @@ const safeUrl = (url: string | null | undefined) => {
   return /^(https?:\/\/|mailto:|#)/i.test(u) ? esc(u) : "#";
 };
 
-/** Texte saisi → HTML : paragraphes sur ligne vide, retours à la ligne, **gras**. */
-function richText(text: string, color: string = C.ink2, size = 16): string {
-  return text
-    .trim()
-    .split(/\n\s*\n/)
-    .filter(Boolean)
-    .map(
-      (p) =>
-        `<p style="margin:0 0 10px;font-family:${FONT};font-size:${size}px;line-height:1.55;color:${color}">${esc(p)
-          .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-          .replace(/\n/g, "<br>")}</p>`,
-    )
-    .join("");
-}
+/** Texte saisi dans l'éditeur Markdown → HTML d'e-mail (cf. markdown.tsx). */
+const richText = (text: string, color: string = C.ink2, size = 16) => markdownToEmailHtml(text, { color, size });
 
 /** Premier paragraphe d'une description Markdown, en texte brut et court. */
 function plainExcerpt(markdown: string | null, max = 180): string {

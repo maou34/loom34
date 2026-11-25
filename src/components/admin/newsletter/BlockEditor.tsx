@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import ImageUpload from "@/components/admin/ImageUpload";
+import MarkdownField from "@/components/admin/newsletter/MarkdownField";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { getImageUrl } from "@/config";
 import { todayISO } from "@/lib/eventDates";
 import type { NewsletterBlock } from "@/lib/newsletter/blocks";
@@ -34,7 +34,7 @@ const CodeChip = ({ code }: { code: string }) => (
 export default function BlockEditor({ block, onChange, ctx }: { block: NewsletterBlock; onChange: (b: NewsletterBlock) => void; ctx: RenderContext }) {
   const id = (name: string) => `${block.id}-${name}`;
   const set = <T extends NewsletterBlock>(patch: Partial<T>) => onChange({ ...block, ...patch } as NewsletterBlock);
-  const textHint = "Ligne vide = nouveau paragraphe. **mot** = en gras.";
+  const textHint = "Barre d'outils : gras, italique, lien, listes. Ligne vide = nouveau paragraphe.";
 
   switch (block.type) {
     case "edito":
@@ -45,7 +45,7 @@ export default function BlockEditor({ block, onChange, ctx }: { block: Newslette
             <Input id={id("title")} value={block.title} onChange={(e) => set({ title: e.target.value })} />
           </Field>
           <Field id={id("text")} label="Texte" hint={textHint}>
-            <Textarea id={id("text")} rows={4} value={block.text} onChange={(e) => set({ text: e.target.value })} />
+            <MarkdownField id={id("text")} value={block.text} onChange={(text) => set({ text })} height={220} />
           </Field>
         </div>
       );
@@ -66,7 +66,7 @@ export default function BlockEditor({ block, onChange, ctx }: { block: Newslette
             </select>
           </Field>
           <Field id={id("text")} label="Accroche (facultatif)" hint="Vide : le début de la description de l'événement.">
-            <Textarea id={id("text")} rows={3} value={block.text} onChange={(e) => set({ text: e.target.value })} />
+            <MarkdownField id={id("text")} value={block.text} onChange={(text) => set({ text })} height={150} />
           </Field>
           <label className="flex items-center gap-3">
             <input type="checkbox" className={checkbox} checked={block.showCode} onChange={(e) => set({ showCode: e.target.checked })} />
@@ -256,7 +256,7 @@ export default function BlockEditor({ block, onChange, ctx }: { block: Newslette
             <Input id={id("title")} value={block.title} onChange={(e) => set({ title: e.target.value })} />
           </Field>
           <Field id={id("text")} label="Texte" hint={textHint}>
-            <Textarea id={id("text")} rows={2} value={block.text} onChange={(e) => set({ text: e.target.value })} />
+            <MarkdownField id={id("text")} value={block.text} onChange={(text) => set({ text })} height={130} />
           </Field>
           <div className="grid grid-cols-2 gap-2">
             <Field id={id("fr")} label="Prix France">

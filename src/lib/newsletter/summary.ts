@@ -1,3 +1,4 @@
+import { stripMarkdown } from "@/lib/markdown";
 import type { NewsletterBlock } from "./blocks";
 import { agendaEvents, perksPartners, type RenderContext } from "./render";
 
@@ -10,7 +11,7 @@ export const shortDate = (date: string) => {
 export function blockSummary(block: NewsletterBlock, ctx: RenderContext | undefined): { title: string; desc: string } {
   switch (block.type) {
     case "edito":
-      return { title: "Édito", desc: block.text.trim() ? block.text.trim().slice(0, 90) : `Titre « ${block.title} » et quelques lignes` };
+      return { title: "Édito", desc: block.text.trim() ? stripMarkdown(block.text).slice(0, 90) : `Titre « ${block.title} » et quelques lignes` };
     case "featured": {
       const ev = ctx?.events.find((e) => e.id === block.eventId);
       return {
@@ -38,7 +39,7 @@ export function blockSummary(block: NewsletterBlock, ctx: RenderContext | undefi
     case "signature":
       return { title: "Signature", desc: `« ${block.line1} »` };
     case "text":
-      return { title: block.title.trim() ? `Texte : ${block.title}` : "Texte", desc: block.text.trim().slice(0, 90) || "Paragraphe libre" };
+      return { title: block.title.trim() ? `Texte : ${block.title}` : "Texte", desc: stripMarkdown(block.text).slice(0, 90) || "Paragraphe libre" };
     case "article": {
       const a = ctx?.articles.find((x) => x.id === block.articleId);
       return { title: a ? `Article : ${a.title}` : "Article", desc: a ? "Image, chapô et lien « Lire l'article »" : "Choisir un article publié" };
