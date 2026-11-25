@@ -94,6 +94,12 @@ self.addEventListener("fetch", (event) => {
   // Ne pas intercepter les chunks Vite hashés
   if (url.pathname.startsWith("/assets/")) return;
 
+  // Mode tunnel (vite --mode tunnel) : Supabase et le serveur d'images passent par
+  // la même adresse que le site. Leurs réponses (données, listes d'albums) ne
+  // doivent jamais être servies depuis le cache, sinon l'admin affiche des données
+  // périmées (une newsletter envoyée restait « Brouillon »).
+  if (url.pathname.startsWith("/supabase/") || url.pathname.startsWith("/upload/")) return;
+
   // Ne pas intercepter scripts/styles
   if (request.destination === "script" || request.destination === "style") return;
 

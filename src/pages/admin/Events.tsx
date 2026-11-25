@@ -321,6 +321,7 @@ export default function AdminEvents() {
       ticket_capacity: "",
       ticket_member_discount: false
     });
+    setMemberCode("");
     setIsCreating(true);
     setSelectedEvent(null);
     setDialogOpen(true);
@@ -386,6 +387,7 @@ export default function AdminEvents() {
         .single();
         
       if (error) throw error;
+      await saveMemberCode(data.id);
       
       toast.success("Événement créé avec succès");
       fetchEvents();
@@ -457,6 +459,7 @@ export default function AdminEvents() {
         .eq('id', selectedEvent.id);
         
       if (error) throw error;
+      await saveMemberCode(selectedEvent.id);
       
       toast.success("Événement mis à jour avec succès");
       fetchEvents();
@@ -468,6 +471,26 @@ export default function AdminEvents() {
   };
 
   const [togglingId, setTogglingId] = useState<string | null>(null);
+
+  /**
+   * Code adhérent (code promo HelloAsso réservé aux adhérents) : table privée
+   * event_member_codes, lisible par les seuls admins, repris par la newsletter.
+   * Jamais une colonne de `events`, que les visiteurs peuvent lire.
+   */
+  const [memberCode, setMemberCode] = useState("");
+  const loadMemberCode = async (eventId: string) => {
+    setMemberCode("");
+    const { data, error } = await db.from('event_member_codes').select('code').eq('event_id', eventId).maybeSingle();
+    if (error) console.error("Code adhérent illisible :", error.message);
+    setMemberCode(data?.code ?? "");
+  };
+  const saveMemberCode = async (eventId: string) => {
+    const code = memberCode.trim();
+    const { error } = code
+      ? await db.from('event_member_codes').upsert({ event_id: eventId, code })
+      : await db.from('event_member_codes').delete().eq('event_id', eventId);
+    if (error) throw new Error(`code adhérent : ${error.message}`);
+  };
 
   /** Publier / mettre en brouillon directement depuis la liste. */
   const togglePublished = async (event: Event) => {
@@ -531,6 +554,7 @@ export default function AdminEvents() {
       ticket_capacity: event.ticket_capacity?.toString() ?? "",
       ticket_member_discount: event.ticket_member_discount
     });
+    void loadMemberCode(event.id);
     setIsCreating(false);
     setDialogOpen(true);
   };
@@ -557,6 +581,7 @@ export default function AdminEvents() {
       ticket_capacity: event.ticket_capacity?.toString() ?? "",
       ticket_member_discount: event.ticket_member_discount
     });
+    setMemberCode("");
     setIsCreating(true);
     setDialogOpen(true);
     toast.info("Événement dupliqué : il ne reste qu'à définir la nouvelle date");
@@ -896,6 +921,23 @@ export default function AdminEvents() {
                   Le nombre de billets vendus avec un code promo est compté automatiquement.
                 </p>
               </div>
+            </div>
+
+            <div className="space-y-2 rounded-lg border border-dashed border-amber-400 bg-amber-50 p-3">
+              <Label htmlFor="member_code">Code adhérent (privé)</Label>
+              <Input
+                id="member_code"
+                value={memberCode}
+                maxLength={40}
+                autoComplete="off"
+                onChange={(e) => setMemberCode(e.target.value.toUpperCase())}
+                placeholder="ex : SECSAN2026"
+                className="max-w-xs font-mono uppercase tracking-wide"
+              />
+              <p className="text-xs text-gray-600">
+                Le code promo HelloAsso réservé aux adhérents. Il n'apparaît <strong>jamais</strong> sur le site public :
+                seule la newsletter l'envoie aux adhérents. Laisser vide s'il n'y en a pas.
+              </p>
             </div>
 
             <div className="space-y-2">

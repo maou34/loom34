@@ -503,6 +503,95 @@ export type Database = {
           }
         ]
       }
+      event_member_codes: {
+        // Admins seulement (RLS) : codes promo adhérents, jamais lisibles par les visiteurs
+        Row: {
+          event_id: string
+          code: string
+          updated_at: string
+        }
+        Insert: {
+          event_id: string
+          code: string
+          updated_at?: string
+        }
+        Update: {
+          event_id?: string
+          code?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      newsletter_campaigns: {
+        // Admins seulement (RLS). Envoi par l'Edge Function newsletter-send ; aucune adresse stockée
+        Row: {
+          id: string
+          title: string
+          period_label: string
+          subject: string
+          preheader: string
+          blocks: Json
+          html: string | null
+          status: "draft" | "scheduled" | "sending" | "sent" | "failed"
+          scheduled_at: string | null
+          sent_at: string | null
+          provider: string | null
+          recipients_count: number | null
+          open_rate: number | null
+          click_rate: number | null
+          brevo_campaign_id: number | null
+          last_error: string | null
+          created_by: string | null
+          updated_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          title: string
+          period_label?: string
+          subject?: string
+          preheader?: string
+          blocks?: Json
+          html?: string | null
+          status?: "draft" | "scheduled" | "sending" | "sent" | "failed"
+          scheduled_at?: string | null
+          sent_at?: string | null
+          provider?: string | null
+          recipients_count?: number | null
+          open_rate?: number | null
+          click_rate?: number | null
+          brevo_campaign_id?: number | null
+          last_error?: string | null
+          created_by?: string | null
+          updated_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          title?: string
+          period_label?: string
+          subject?: string
+          preheader?: string
+          blocks?: Json
+          html?: string | null
+          status?: "draft" | "scheduled" | "sending" | "sent" | "failed"
+          scheduled_at?: string | null
+          sent_at?: string | null
+          provider?: string | null
+          recipients_count?: number | null
+          open_rate?: number | null
+          click_rate?: number | null
+          brevo_campaign_id?: number | null
+          last_error?: string | null
+          created_by?: string | null
+          updated_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       security_audit_runs: {
         // Écrite seulement par public.security_audit_run() (Edge Function security-audit)
         Row: {

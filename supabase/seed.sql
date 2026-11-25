@@ -51,7 +51,14 @@ INSERT INTO public.events (title, description, date, time, location, image, slug
      '/loom_logo_square.jpg', 'soiree-de-test', true),
     ('Brouillon d''événement', 'Pas encore publié.',
      to_char(current_date + 40, 'YYYY-MM-DD'), '20h00', 'Nîmes',
-     '/loom_logo_square.jpg', 'brouillon-d-evenement', false);
+     '/loom_logo_square.jpg', 'brouillon-d-evenement', false),
+    ('Dîner de test', 'Un dîner **fictif**, avec code adhérent pour la newsletter.',
+     to_char(current_date + 14, 'YYYY-MM-DD'), '20h00', 'Restaurant Fictif, 2 rue de l''Exemple 34000 Montpellier',
+     '/loom_logo_square.jpg', 'diner-de-test', true);
+
+-- Codes adhérents (table privée, admins seulement) : repris par la newsletter
+INSERT INTO public.event_member_codes (event_id, code)
+SELECT id, code FROM public.events JOIN (VALUES ('soiree-de-test', 'TEST2026'), ('diner-de-test', 'DINER2026')) AS c(slug, code) USING (slug);
 
 -- 6. Articles
 INSERT INTO public.articles (title, excerpt, content, image, category, category_id, slug, published, is_featured, date) VALUES
@@ -85,3 +92,12 @@ INSERT INTO public.monsieur_ours_timeline (year, title, description, cub1_name) 
 -- 10. Un message de contact fictif (boîte « Messages » de l'admin)
 INSERT INTO public.contact_tickets (name, email, subject, message)
 VALUES ('Visiteur Test', 'visiteur@example.org', 'Message de test', 'Bonjour, ceci est un message fictif.');
+
+-- 11. Newsletter : une Bearsletter fictive déjà « envoyée » (pour la liste de l'admin).
+--     Les nouvelles se créent depuis l'admin (« Nouvelle newsletter »).
+INSERT INTO public.newsletter_campaigns (title, period_label, subject, preheader, blocks, html, status, sent_at, provider, recipients_count, created_by)
+VALUES (
+    'Bearsletter – Exemple', 'Exemple', '🐻 La Bearsletter d''exemple', 'Une newsletter fictive déjà envoyée.',
+    '[{"id":"ex-edito","type":"edito","title":"Salut les Ours 🐻","text":"Ceci est une newsletter **fictive**, envoyée à la liste de test."},{"id":"ex-sign","type":"signature","line1":"À très vite dans un bar, dans un sauna, ou à table…","line2":"Bref, là où les ours se retrouvent 🐻🔥","team":"L''équipe LOOM","cta":"Pas encore adhérent ? Rejoignez-nous"}]',
+    NULL, 'sent', now() - interval '20 days', 'test', 3, '11111111-1111-4111-8111-111111111111'
+);
