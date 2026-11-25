@@ -34,7 +34,7 @@ const CodeChip = ({ code }: { code: string }) => (
 export default function BlockEditor({ block, onChange, ctx }: { block: NewsletterBlock; onChange: (b: NewsletterBlock) => void; ctx: RenderContext }) {
   const id = (name: string) => `${block.id}-${name}`;
   const set = <T extends NewsletterBlock>(patch: Partial<T>) => onChange({ ...block, ...patch } as NewsletterBlock);
-  const textHint = "Barre d'outils : gras, italique, lien, listes. Ligne vide = nouveau paragraphe.";
+  const textHint = "Barre d'outils : gras, italique, lien, photo, émoji, listes. Ligne vide = nouveau paragraphe. Après une photo, remplacez « Description de la photo ».";
 
   switch (block.type) {
     case "edito":

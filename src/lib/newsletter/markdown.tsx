@@ -51,8 +51,21 @@ function components({ color, size }: TextStyle): Components {
       <div style={{ margin: "0 0 10px", padding: "4px 0 4px 14px", borderLeft: "4px solid #FEDD63", color }}>{children}</div>
     ),
     hr: () => <hr style={{ border: 0, borderTop: "1px solid #E9E4DD", margin: "16px 0" }} />,
-    // Pas d'images ni de tableaux ni de code dans un texte de newsletter : le bloc « Photo » sert aux images
-    img: ({ alt }) => <span>{alt}</span>,
+    // Photo insérée depuis l'éditeur (adresse http(s) seulement), pleine largeur du bloc
+    img: ({ src, alt }) => {
+      const url = typeof src === "string" && /^https?:\/\//i.test(src.trim()) ? src.trim() : undefined;
+      return url ? (
+        <img
+          src={url}
+          alt={alt ?? ""}
+          width={536}
+          style={{ display: "block", width: "100%", maxWidth: 536, height: "auto", margin: "6px 0 12px", border: 0, borderRadius: 14 }}
+        />
+      ) : (
+        <span>{alt}</span>
+      );
+    },
+    // Pas de tableaux ni de code dans un texte de newsletter
     code: ({ children }) => <span>{children}</span>,
     pre: ({ children }) => <p style={text}>{children}</p>,
     table: ({ children }) => <div style={text}>{children}</div>,
