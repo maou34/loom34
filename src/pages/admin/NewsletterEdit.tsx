@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, Clock, Monitor, MoreHorizontal, Plus, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronDown, Clock, GripVertical, Monitor, Plus, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import AdminLayout from "@/components/admin/AdminLayout";
 import BlockEditor from "@/components/admin/newsletter/BlockEditor";
@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { db } from "@/db/client";
@@ -145,13 +145,35 @@ export default function AdminNewsletterEdit() {
     setDraft((d) => (d ? { ...d, ...patch } : d));
   };
   const updateBlock = (b: NewsletterBlock) => update({ blocks: draft!.blocks.map((x) => (x.id === b.id ? b : x)) });
-  const moveBlock = (index: number, delta: number) => {
+  /** Déplace le bloc `from` pour qu'il occupe la position `to` (index après retrait). */
+  const moveBlock = (from: number, to: number) => {
+    if (to < 0 || to >= draft!.blocks.length || to === from) return;
     const blocks = [...draft!.blocks];
-    const [b] = blocks.splice(index, 1);
-    blocks.splice(index + delta, 0, b);
+    const [b] = blocks.splice(from, 1);
+    blocks.splice(to, 0, b);
     update({ blocks });
   };
-  const removeBlock = (blockId: string) => update({ blocks: draft!.blocks.filter((b) => b.id !== blockId) });
+  const removeBlock = (blockId: string, title: string) => {
+    const before = draft!.blocks;
+    update({ blocks: before.filter((b) => b.id !== blockId) });
+    toast(`Bloc « ${title} » retiré`, { action: { label: "Annuler", onClick: () => update({ blocks: before }) } });
+  };
+
+  // Glisser-déposer natif (édition sur ordinateur seulement) : le bloc n'est
+  // déplaçable que lorsqu'on tient sa poignée, pour ne pas gêner la saisie.
+  const [armed, setArmed] = useState<string | null>(null);
+  const [dragging, setDragging] = useState<number | null>(null);
+  /** Position d'insertion visée : avant le bloc d'index `drop` (length = à la fin) */
+  const [drop, setDrop] = useState<number | null>(null);
+  const endDrag = () => {
+    setArmed(null);
+    setDragging(null);
+    setDrop(null);
+  };
+  const onDropBlock = () => {
+    if (dragging !== null && drop !== null) moveBlock(dragging, drop > dragging ? drop - 1 : drop);
+    endDrag();
+  };
   const addBlock = (type: BlockType) => {
     const b = newBlock(type);
     update({ blocks: [...draft!.blocks, b] });
@@ -331,7 +353,7 @@ export default function AdminNewsletterEdit() {
                   <h2 id="h-blocks" className="text-lg font-bold">
                     Contenu
                   </h2>
-                  <span className="text-sm text-loom-text-muted">Menu ⋯ pour réordonner</span>
+                  <span className="text-sm text-loom-text-muted">Glisser ⠿ pour réordonner</span>
                 </div>
                 {!ctx ? (
                   <Skeleton className="h-40 w-full" />
@@ -342,8 +364,50 @@ export default function AdminNewsletterEdit() {
                       const summary = blockSummary(block, ctx);
                       const open = openBlock === block.id;
                       return (
-                        <li key={block.id} className={`rounded-2xl border bg-loom-surface ${open ? "border-amber-400 shadow-sm" : "border-loom-border"}`}>
-                          <div className="flex items-center gap-3 p-3 pr-1.5">
+                        <li
+                          key={block.id}
+                          draggable={armed === block.id}
+                          onDragStart={(e) => {
+                            e.dataTransfer.effectAllowed = "move";
+                            e.dataTransfer.setData("text/plain", block.id);
+                            setDragging(i);
+                          }}
+                          onDragOver={(e) => {
+                            if (dragging === null) return;
+                            e.preventDefault();
+                            const r = e.currentTarget.getBoundingClientRect();
+                            setDrop(e.clientY < r.top + r.height / 2 ? i : i + 1);
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            onDropBlock();
+                          }}
+                          onDragEnd={endDrag}
+                          className={`relative rounded-2xl border bg-loom-surface ${open ? "border-amber-400 shadow-sm" : "border-loom-border"} ${dragging === i ? "opacity-40" : ""}`}
+                        >
+                          {/* Repère d'insertion pendant le glisser-déposer */}
+                          {dragging !== null && drop === i && drop !== dragging && drop !== dragging + 1 && (
+                            <span aria-hidden="true" className="absolute -top-2 left-2 right-2 h-1 rounded-full bg-amber-500" />
+                          )}
+                          {dragging !== null && i === draft.blocks.length - 1 && drop === draft.blocks.length && dragging !== i && (
+                            <span aria-hidden="true" className="absolute -bottom-2 left-2 right-2 h-1 rounded-full bg-amber-500" />
+                          )}
+                          <div className="flex items-center gap-2 p-3 pl-1.5 pr-1.5">
+                            <button
+                              type="button"
+                              className="flex h-11 w-7 flex-none cursor-grab items-center justify-center rounded-md text-loom-text-muted hover:bg-loom-surface-2 hover:text-loom-text active:cursor-grabbing"
+                              aria-label={`Déplacer le bloc ${summary.title} (glisser, ou flèches haut et bas)`}
+                              onMouseDown={() => setArmed(block.id)}
+                              onMouseUp={() => dragging === null && setArmed(null)}
+                              onKeyDown={(e) => {
+                                if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                                  e.preventDefault();
+                                  moveBlock(i, e.key === "ArrowUp" ? i - 1 : i + 1);
+                                }
+                              }}
+                            >
+                              <GripVertical aria-hidden="true" className="h-5 w-5" />
+                            </button>
                             <span aria-hidden="true" className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-amber-100 text-xl">
                               {meta.icon}
                             </span>
@@ -360,25 +424,15 @@ export default function AdminNewsletterEdit() {
                               </span>
                               <span className="truncate text-sm text-loom-text-muted">{summary.desc}</span>
                             </button>
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" className="h-11 w-11 flex-none p-0" aria-label={`Options du bloc ${summary.title}`}>
-                                  <MoreHorizontal className="h-5 w-5" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem disabled={i === 0} onClick={() => moveBlock(i, -1)}>
-                                  <ArrowUp className="mr-2 h-4 w-4" /> Monter
-                                </DropdownMenuItem>
-                                <DropdownMenuItem disabled={i === draft.blocks.length - 1} onClick={() => moveBlock(i, 1)}>
-                                  <ArrowDown className="mr-2 h-4 w-4" /> Descendre
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem className="text-red-600 focus:text-red-600" onClick={() => removeBlock(block.id)}>
-                                  <Trash2 className="mr-2 h-4 w-4" /> Retirer le bloc
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
+                            <Button
+                              variant="ghost"
+                              className="h-11 w-11 flex-none p-0 text-loom-text-muted hover:bg-red-50 hover:text-red-700"
+                              aria-label={`Retirer le bloc ${summary.title}`}
+                              title="Retirer le bloc"
+                              onClick={() => removeBlock(block.id, summary.title)}
+                            >
+                              <Trash2 className="h-5 w-5" />
+                            </Button>
                           </div>
                           {open && (
                             <div id={`panel-${block.id}`} className="border-t border-loom-border p-4">
