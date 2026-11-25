@@ -29,6 +29,8 @@ export type PerksBlock = {
   partnersTitle: string;
   /** Partenaires dont le logo est affiché ; null = les 6 premiers ayant un logo */
   partnerIds: string[] | null;
+  /** Texte du bouton vers la page Partenaires */
+  buttonLabel: string;
 };
 export type ShopBlock = { id: string; type: "shop"; title: string; text: string; priceFr: string; priceEu: string; url: string; image: string };
 export type SignatureBlock = { id: string; type: "signature"; line1: string; line2: string; team: string; cta: string };
@@ -100,6 +102,7 @@ export function newBlock(type: BlockType): NewsletterBlock {
         ],
         partnersTitle: "Nos partenaires",
         partnerIds: null,
+        buttonLabel: "Nos partenaires et avantages →",
       };
     case "shop":
       return {
@@ -147,7 +150,12 @@ export function parseBlocks(raw: unknown): NewsletterBlock[] {
     .map((b) => {
       // Champs ajoutés après coup : valeurs par défaut pour les brouillons plus anciens
       if (b.type === "agenda") return { ...b, extra: Array.isArray(b.extra) ? b.extra : [] };
-      if (b.type === "perks") return { ...b, partnerIds: Array.isArray(b.partnerIds) ? b.partnerIds : null };
+      if (b.type === "perks")
+        return {
+          ...b,
+          partnerIds: Array.isArray(b.partnerIds) ? b.partnerIds : null,
+          buttonLabel: typeof b.buttonLabel === "string" ? b.buttonLabel : "Nos partenaires et avantages →",
+        };
       return b;
     });
 }

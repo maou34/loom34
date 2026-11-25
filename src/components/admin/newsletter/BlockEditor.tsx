@@ -211,6 +211,9 @@ export default function BlockEditor({ block, onChange, ctx }: { block: Newslette
               </div>
             ))}
           </fieldset>
+          <Field id={id("pbutton")} label="Texte du bouton" hint="Mène à la page Partenaires du site.">
+            <Input id={id("pbutton")} value={block.buttonLabel} onChange={(e) => set({ buttonLabel: e.target.value })} />
+          </Field>
           <Field id={id("ptitle")} label="Titre au-dessus des logos">
             <Input id={id("ptitle")} value={block.partnersTitle} onChange={(e) => set({ partnersTitle: e.target.value })} />
           </Field>
@@ -241,8 +244,7 @@ export default function BlockEditor({ block, onChange, ctx }: { block: Newslette
             <p className="text-xs text-loom-text-muted">
               {block.partnerIds === null
                 ? "Automatique : les 6 premiers partenaires (ordre alphabétique) qui ont un logo. Cocher ou décocher passe en choix manuel."
-                : "Choix manuel, 6 logos par ligne. Un partenaire sans logo apparaît avec son nom."}{" "}
-              Le bouton mène à la page Partenaires et donne leur nombre total.
+                : "Choix manuel, 6 logos par ligne. Un partenaire sans logo apparaît avec son nom."}
             </p>
           </fieldset>
         </div>
