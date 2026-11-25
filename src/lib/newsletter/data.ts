@@ -112,14 +112,24 @@ export function useNewsletterContext() {
 }
 
 export type NewsletterInfo = {
-  /** 'test' : liste de test et boîte mail locale ; 'brevo' : pas encore branché */
+  /** 'test' : liste de test (SMTP, boîte mail locale) ; 'brevo' : clé API Brevo enregistrée */
   mode: "test" | "brevo";
-  recipients: number;
-  from: string;
+  /** Nombre de destinataires ; null si la liste Brevo n'est pas choisie ou illisible */
+  recipients: number | null;
+  from: string | null;
+  /** Liste Brevo choisie (mode brevo) */
+  listName: string | null;
+  /** Erreur Brevo à afficher (clé refusée…) */
+  warning?: string | null;
 };
+
+export type BrevoList = { id: number; name: string; subscribers: number };
+export type BrevoSender = { id: number; name: string; email: string; active: boolean };
 
 type Action =
   | { action: "info" }
+  | { action: "brevo-config" }
+  | { action: "stats" }
   | { action: "test"; campaignId: string; to: string }
   | { action: "send"; campaignId: string };
 
@@ -143,6 +153,19 @@ export function useNewsletterInfo() {
     queryFn: () => callNewsletter<NewsletterInfo>({ action: "info" }),
     retry: false,
     staleTime: 60_000,
+  });
+}
+
+export type NewsletterSettings = Tables<"newsletter_settings">;
+
+export function useNewsletterSettings() {
+  return useQuery({
+    queryKey: ["newsletter", "settings"],
+    queryFn: async () => {
+      const { data, error } = await db.from("newsletter_settings").select("*").eq("id", 1).maybeSingle();
+      if (error) throw asError(error);
+      return data;
+    },
   });
 }
 

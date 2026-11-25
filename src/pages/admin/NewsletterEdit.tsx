@@ -206,8 +206,12 @@ export default function AdminNewsletterEdit() {
     setBusy("send");
     try {
       await flush();
-      const res = await callNewsletter<{ recipients: number }>({ action: "send", campaignId: id! });
-      toast.success(`Newsletter envoyée à ${res.recipients} destinataire${res.recipients > 1 ? "s" : ""}`);
+      const res = await callNewsletter<{ recipients: number; mode: string }>({ action: "send", campaignId: id! });
+      toast.success(
+        res.mode === "brevo"
+          ? `Newsletter confiée à Brevo pour ${res.recipients} contact${res.recipients > 1 ? "s" : ""}`
+          : `Newsletter envoyée à ${res.recipients} destinataire${res.recipients > 1 ? "s" : ""}`,
+      );
       setConfirmSend(false);
       await refresh();
       navigate("/admin/newsletter?onglet=sent");
@@ -260,7 +264,21 @@ export default function AdminNewsletterEdit() {
 
   const recipients = info?.recipients ?? null;
   const recipientsLabel =
-    recipients === null ? "" : info?.mode === "test" ? `À ${recipients} adresse${recipients > 1 ? "s" : ""} de test` : `À ${recipients} adhérent${recipients > 1 ? "s" : ""}`;
+    recipients === null
+      ? ""
+      : info?.mode === "test"
+        ? `À ${recipients} adresse${recipients > 1 ? "s" : ""} de test`
+        : `À ${recipients} contact${recipients > 1 ? "s" : ""} · liste « ${info?.listName ?? "?"} »`;
+  /** Ce qui empêche l'envoi */
+  const missing = !draft?.subject.trim()
+    ? "Il manque l'objet de l'e-mail"
+    : info?.mode === "brevo" && !info.listName
+      ? "Choisissez la liste Brevo (Réglages d'envoi)"
+      : info?.warning
+        ? "Brevo injoignable (voir la page Newsletter)"
+        : recipients === 0
+          ? "Aucun destinataire"
+          : null;
 
   if (loadError || (!isLoading && !campaign)) {
     return (
@@ -318,8 +336,8 @@ export default function AdminNewsletterEdit() {
             }}
             onSend={() => setConfirmSend(true)}
             onUnschedule={unschedule}
-            canSend={!!ctx && !!draft.subject.trim() && recipients !== 0}
-            missing={!draft.subject.trim() ? "Il manque l'objet de l'e-mail" : recipients === 0 ? "Aucun destinataire configuré" : null}
+            canSend={!!ctx && !!info && !missing}
+            missing={missing}
           />
 
           <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
@@ -514,8 +532,8 @@ export default function AdminNewsletterEdit() {
             <DialogTitle>Envoyer « {draft?.title} » maintenant ?</DialogTitle>
             <DialogDescription>
               {info?.mode === "test"
-                ? `Version de test : elle part vers les ${recipients ?? "?"} adresses de la liste de test, pas vers les adhérents.`
-                : `Elle part vers ${recipients ?? "?"} adhérents.`}{" "}
+                ? `Mode test : elle part vers les ${recipients ?? "?"} adresses de la liste de test, pas vers les adhérents.`
+                : `Brevo l'envoie aux ${recipients ?? "?"} contacts de la liste « ${info?.listName ?? "?"} ».`}{" "}
               Un envoi ne peut pas être annulé.
             </DialogDescription>
           </DialogHeader>

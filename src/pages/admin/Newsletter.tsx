@@ -1,11 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Copy, Eye, Mail, Monitor, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Copy, Eye, Mail, Monitor, MoreHorizontal, Pencil, Plus, Settings, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import AdminLayout from "@/components/admin/AdminLayout";
 import NewsletterPreview from "@/components/admin/newsletter/NewsletterPreview";
 import StatusPill from "@/components/admin/newsletter/StatusPill";
+import SendSettingsDialog from "@/components/admin/newsletter/SendSettingsDialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,6 +17,7 @@ import { errorMessage } from "@/lib/utils";
 import { defaultBlocks, defaultNames, parseBlocks } from "@/lib/newsletter/blocks";
 import { renderNewsletter } from "@/lib/newsletter/render";
 import {
+  callNewsletter,
   campaignSubtitle,
   formatRate,
   useCampaigns,
@@ -151,7 +153,17 @@ export default function AdminNewsletter() {
   };
 
   const testMode = info?.mode !== "brevo";
-  const recipientsValue = info ? String(info.recipients) : infoError ? "?" : "…";
+  const recipientsValue = info ? (info.recipients === null ? "—" : String(info.recipients)) : infoError ? "?" : "…";
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // Mode Brevo : relit les taux d'ouverture et de clic des derniers envois
+  const brevoMode = info?.mode === "brevo";
+  useEffect(() => {
+    if (!brevoMode) return;
+    callNewsletter<{ updated: number }>({ action: "stats" })
+      .then((r) => r.updated > 0 && queryClient.invalidateQueries({ queryKey: ["newsletter", "campaigns"] }))
+      .catch((e) => console.warn("Statistiques Brevo :", errorMessage(e)));
+  }, [brevoMode, queryClient]);
 
   const actionsMenu = (c: ListItem) => (
     <DropdownMenu>
@@ -184,18 +196,24 @@ export default function AdminNewsletter() {
     <AdminLayout
       title="Newsletter"
       actions={
-        <Button className="hidden bg-primary text-primary-foreground hover:bg-primary/90 lg:inline-flex" onClick={createCampaign} disabled={creating}>
-          <Plus className="mr-2 h-4 w-4" /> Nouvelle newsletter
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setSettingsOpen(true)} aria-label="Réglages d'envoi">
+            <Settings className="h-4 w-4 lg:mr-2" />
+            <span className="hidden lg:inline">Réglages d'envoi</span>
+          </Button>
+          <Button className="hidden bg-primary text-primary-foreground hover:bg-primary/90 lg:inline-flex" onClick={createCampaign} disabled={creating}>
+            <Plus className="mr-2 h-4 w-4" /> Nouvelle newsletter
+          </Button>
+        </div>
       }
     >
       <div className="space-y-6">
         <p className="hidden text-loom-text-2 lg:block">La Bearsletter envoyée aux adhérents de l'association.</p>
 
         <section aria-label="Chiffres clés" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Kpi label="Destinataires" value={recipientsValue} hint={testMode ? "adresses de la liste de test" : "adhérents abonnés"} />
-          <Kpi label="Taux d'ouverture moyen" value={formatRate(kpis.open)} hint={kpis.open === null ? "pas de statistiques en mode test" : "sur les 6 derniers envois"} />
-          <Kpi className="hidden lg:flex" label="Taux de clic moyen" value={formatRate(kpis.click)} hint={kpis.click === null ? "pas de statistiques en mode test" : "sur les 6 derniers envois"} />
+          <Kpi label="Destinataires" value={recipientsValue} hint={testMode ? "adresses de la liste de test" : info?.listName ? `liste Brevo « ${info.listName} »` : "liste Brevo à choisir"} />
+          <Kpi label="Taux d'ouverture moyen" value={formatRate(kpis.open)} hint={kpis.open === null ? (testMode ? "pas de statistiques en mode test" : "après un premier envoi Brevo") : "sur les 6 derniers envois"} />
+          <Kpi className="hidden lg:flex" label="Taux de clic moyen" value={formatRate(kpis.click)} hint={kpis.click === null ? (testMode ? "pas de statistiques en mode test" : "après un premier envoi Brevo") : "sur les 6 derniers envois"} />
           <Kpi
             className="hidden lg:flex"
             label="Prochain envoi"
@@ -302,17 +320,29 @@ export default function AdminNewsletter() {
         <section aria-labelledby="h-recipients" className="flex flex-col gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 id="h-recipients" className="font-bold">
-              {testMode ? "Destinataires : liste de test (version de test)" : "Destinataires : les adhérents à jour de cotisation"}
+              {testMode
+                ? "Destinataires : liste de test (sans Brevo)"
+                : info?.listName
+                  ? `Destinataires : liste Brevo « ${info.listName} »`
+                  : "Destinataires : liste Brevo à choisir"}
             </h2>
             <p className="text-sm">
               {testMode
-                ? `Pour l'instant, la newsletter part uniquement vers la liste de test${info ? ` (${info.recipients} adresse${info.recipients > 1 ? "s" : ""})` : ""}, sans statistiques d'ouverture. La liste des adhérents à jour, tenue dans Brevo, sera branchée ensuite.`
-                : "La liste est tenue dans Brevo. Personne n'a besoin de compte sur le site. Les désinscriptions sont gérées automatiquement."}
+                ? `La newsletter part uniquement vers la liste de test${info?.recipients != null ? ` (${info.recipients} adresse${info.recipients > 1 ? "s" : ""})` : ""}, sans statistiques. Enregistrez une clé API Brevo dans « Réglages d'envoi » pour envoyer via Brevo.`
+                : info?.listName
+                  ? "La liste est tenue dans Brevo : personne n'a besoin de compte sur le site, les désinscriptions sont gérées automatiquement, et les taux d'ouverture et de clic remontent ici."
+                  : "Une clé API Brevo est enregistrée : choisissez la liste et l'expéditeur dans « Réglages d'envoi »."}
             </p>
+            {info?.warning && <p className="mt-1 text-sm font-semibold text-red-700">{info.warning}</p>}
             {infoError && <p className="mt-1 text-sm font-semibold text-red-700">Service d'envoi injoignable : {errorMessage(infoError)}</p>}
           </div>
+          <Button variant="outline" className="flex-none bg-white" onClick={() => setSettingsOpen(true)}>
+            <Settings className="mr-2 h-4 w-4" /> Réglages d'envoi
+          </Button>
         </section>
       </div>
+
+      <SendSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
 
       <Dialog open={!!preview} onOpenChange={(open) => !open && setPreview(null)}>
         <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">

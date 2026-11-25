@@ -522,6 +522,43 @@ export type Database = {
         }
         Relationships: []
       }
+      newsletter_settings: {
+        // Une ligne (id = 1), admins seulement. La clé Brevo est dans le Vault, pas ici
+        Row: {
+          id: number
+          brevo_list_id: number | null
+          brevo_list_name: string | null
+          sender_name: string
+          sender_email: string | null
+          reply_to: string
+          brevo_key_hint: string | null
+          brevo_key_set_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: number
+          brevo_list_id?: number | null
+          brevo_list_name?: string | null
+          sender_name?: string
+          sender_email?: string | null
+          reply_to?: string
+          brevo_key_hint?: string | null
+          brevo_key_set_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          brevo_list_id?: number | null
+          brevo_list_name?: string | null
+          sender_name?: string
+          sender_email?: string | null
+          reply_to?: string
+          brevo_key_hint?: string | null
+          brevo_key_set_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       newsletter_campaigns: {
         // Admins seulement (RLS). Envoi par l'Edge Function newsletter-send ; aucune adresse stockée
         Row: {
@@ -822,7 +859,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      // Admins seulement : enregistre (ou, vide, supprime) la clé Brevo dans le Vault
+      newsletter_set_brevo_key: {
+        Args: { p_key: string }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never
