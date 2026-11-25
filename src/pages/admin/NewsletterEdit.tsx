@@ -444,7 +444,10 @@ export default function AdminNewsletterEdit() {
                     })}
                   </ol>
                 )}
-                <DropdownMenu>
+                {/* modal={false} : pas de verrouillage du défilement. Sinon l'éditeur Markdown
+                    monté à l'ajout d'un bloc texte empêchait Radix de le lever, et la page
+                    ne défilait plus (même souci que components/ui/dialog.tsx). */}
+                <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
                     <button
                       type="button"
