@@ -11,9 +11,10 @@ import { shareLink } from '@/lib/share';
 import { categoryName, readingTime, type ArticleListItem } from '@/lib/articles';
 import { BLANK_IMAGE } from '@/lib/blankImage';
 import ZoomableImage from '@/components/site/ZoomableImage';
+import ContentTitle from '@/components/site/ContentTitle';
 
-/** Images du texte cliquables pour les voir en entier */
-const MARKDOWN_COMPONENTS = { img: ZoomableImage };
+/** Images du texte cliquables ; un « # Titre » du texte devient un grand intertitre (la page a déjà son h1) */
+const MARKDOWN_COMPONENTS = { img: ZoomableImage, h1: ContentTitle };
 
 export type ArticlePageOther = { id: string; title: string; slug: string; image: string; date: string };
 

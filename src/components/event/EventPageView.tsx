@@ -33,10 +33,11 @@ import {
 import { SOCIAL_LINKS } from '@/components/site/navigation';
 import { BLANK_IMAGE } from '@/lib/blankImage';
 import ZoomableImage from '@/components/site/ZoomableImage';
+import ContentTitle from '@/components/site/ContentTitle';
 
 
-/** Images du texte cliquables pour les voir en entier */
-const MARKDOWN_COMPONENTS = { img: ZoomableImage };
+/** Images du texte cliquables ; un « # Titre » du texte devient un grand intertitre (la page a déjà son h1) */
+const MARKDOWN_COMPONENTS = { img: ZoomableImage, h1: ContentTitle };
 
 const HELLOASSO_ORIGIN = new URL(HELLOASSO_BASE_URL).origin;
 const IFRAME_DEFAULT_HEIGHT = 750;
