@@ -1,5 +1,6 @@
-// notify-new-message : prévient par e-mail les admins qui l'ont demandé
-// (profiles.notify_on_message) qu'un message est arrivé par le formulaire de contact.
+// notify-new-message : prévient par e-mail l'adresse de contact de l'association
+// (NOTIFY_TO_EMAIL) et les admins qui l'ont demandé (profiles.notify_on_message)
+// qu'un message est arrivé par le formulaire de contact.
 //
 // Appelée par le trigger notify_new_contact_ticket (src/db/message_notifications.sql,
 // pg_net) avec l'en-tête `x-notify-secret: <NOTIFY_MESSAGE_SECRET>` et le corps
@@ -13,6 +14,10 @@
 // ports 25 et 587 en sortie des Edge Functions). Secrets : GMAIL_USER,
 // GMAIL_APP_PASSWORD (mot de passe d'application Google, pas le mot de passe du
 // compte), NOTIFY_MESSAGE_SECRET ; SITE_URL facultatif (défaut https://lgbt-loom.fr).
+// Destinataire : NOTIFY_TO_EMAIL (défaut contact@lgbt-loom.fr, l'adresse de contact
+// de l'association, cf. src/lib/association.ts), plus les admins qui ont demandé
+// à être prévenus, en copie cachée. L'expéditeur reste le compte Gmail (GMAIL_USER),
+// seul autorisé par Gmail à envoyer via ce compte.
 // @ts-types="npm:@types/nodemailer@6.4.17"
 import nodemailer from "npm:nodemailer@6.9.16";
 import { requireEnv } from "../_shared/helloasso.ts";
@@ -63,7 +68,7 @@ Deno.serve(async (req) => {
       const banned = u?.banned_until && new Date(u.banned_until).getTime() > Date.now();
       if (u?.email && !banned) recipients.push(u.email);
     }
-    if (recipients.length === 0) return json({ skipped: "aucun admin à prévenir" });
+    // Plus de « rien à envoyer » : l'adresse de contact est toujours prévenue, les admins en plus
 
     const site = (Deno.env.get("SITE_URL") || "https://lgbt-loom.fr").replace(/\/+$/, "");
     const link = `${site}/admin/tickets?message=${ticket.id}`;
@@ -80,19 +85,19 @@ Deno.serve(async (req) => {
 
     await transport.sendMail({
       from: { name: "Site LOOM", address: gmailUser },
-      to: gmailUser,
-      bcc: recipients, // les admins ne voient pas les adresses des autres
+      to: Deno.env.get("NOTIFY_TO_EMAIL") || "contact@lgbt-loom.fr",
+      ...(recipients.length ? { bcc: recipients } : {}), // les admins ne voient pas les adresses des autres
       subject: `Nouveau message : ${subject}`,
-      text: `${name} a écrit via le formulaire de contact du site.\n\nSujet : ${subject}\n\nLire et répondre : ${link}\n\n—\nVous recevez cet e-mail car l'option « Me prévenir par e-mail » est activée dans l'écran Messages de l'admin.`,
+      text: `${name} a écrit via le formulaire de contact du site.\n\nSujet : ${subject}\n\nLire et répondre : ${link}\n\n—\nNotification envoyée à l'adresse de contact de l'association et aux admins qui ont activé « Me prévenir par e-mail » dans l'écran Messages de l'admin.`,
       html: `<div style="font-family:Arial,sans-serif;color:#111;line-height:1.5;max-width:520px">
   <p><strong>${escapeHtml(name)}</strong> a écrit via le formulaire de contact du site.</p>
   <p>Sujet : <strong>${escapeHtml(subject)}</strong></p>
   <p style="margin:24px 0"><a href="${escapeHtml(link)}" style="background:#623804;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:bold">Lire et répondre</a></p>
-  <p style="color:#6b7280;font-size:13px">Vous recevez cet e-mail car l'option « Me prévenir par e-mail » est activée dans l'écran Messages de l'admin.</p>
+  <p style="color:#6b7280;font-size:13px">Notification envoyée à l'adresse de contact de l'association et aux admins qui ont activé « Me prévenir par e-mail » dans l'écran Messages de l'admin.</p>
 </div>`,
     });
 
-    return json({ sent: recipients.length });
+    return json({ sent: recipients.length + 1 });
   } catch (e) {
     console.error("notify-new-message", e instanceof Error ? e.message : e);
     return json({ error: e instanceof Error ? e.message : String(e) }, 500);
