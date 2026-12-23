@@ -11,7 +11,7 @@ import TicketInfo from '@/components/event/TicketInfo';
 import TicketDetails from '@/components/event/TicketDetails';
 import OsmMap from '@/components/event/OsmMap';
 import { Chip } from '@/components/site/EventChips';
-import type { EventChip } from '@/lib/eventChips';
+import { getEventBadge } from '@/lib/eventChips';
 import { btnDisabled, btnPrimary, btnSecondary, card, container, pageFocus, strongLink } from '@/components/site/styles';
 import { useExternalLinks } from '@/hooks/useSiteSettings';
 import { cn } from '@/lib/utils';
@@ -141,15 +141,8 @@ export default function EventPageView({
   const longDateCap = longDate.charAt(0).toUpperCase() + longDate.slice(1);
   const timeLabel = event.time?.trim() ? `à partir de ${event.time.trim()}` : null;
 
-  // Badge d'état (un seul)
-  let badge: EventChip | null = null;
-  if (isPast) badge = { label: 'Événement passé', tone: 'muted' };
-  else if (isTicketed) {
-    if (isClosed) badge = { label: closedLabel(availability), tone: 'muted' };
-    else if (availability === 'almost_full') badge = { label: 'Dernières places', tone: 'hot' };
-    else badge = { label: 'Sur réservation', tone: 'default' };
-  } else if (free) badge = { label: 'Entrée libre', tone: 'free' };
-  else if (event.registration_url) badge = { label: 'Sur réservation', tone: 'default' };
+  // Badge d'état (un seul), le même que sur l'image des cartes d'agenda
+  const badge = getEventBadge(event, { past: isPast });
 
   const helloAssoUrl = isTicketed ? getHelloAssoFormUrl(event) : null;
   const priceSuffix = priceSummary ? ` · ${priceSummary.charAt(0).toLowerCase()}${priceSummary.slice(1)}` : '';

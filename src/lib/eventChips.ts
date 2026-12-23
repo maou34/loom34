@@ -12,6 +12,24 @@ export type EventChip = { label: string; tone: 'default' | 'hot' | 'muted' | 'fr
  * « Complet » / « Inscriptions closes », « Entrée libre » (apéros), « Tarif adhérent ».
  * Les états de billetterie viennent de lib/ticketing (jamais recalculés ici).
  */
+/**
+ * Badge d'état unique d'un événement, le même sur la fiche (au-dessus du titre)
+ * et sur l'image des cartes d'agenda : Événement passé, Complet / Inscriptions
+ * closes, Dernières places, Sur réservation, Entrée libre (apéros), ou aucun.
+ */
+export function getEventBadge(event: ChipEvent, { past = false } = {}): EventChip | null {
+  if (past) return { label: 'Événement passé', tone: 'muted' };
+  if (hasTicketing(event)) {
+    const availability = getTicketAvailability(event);
+    if (!isBookable(availability)) return { label: closedLabel(availability), tone: 'muted' };
+    if (availability === 'almost_full') return { label: 'Dernières places', tone: 'hot' };
+    return { label: 'Sur réservation', tone: 'default' };
+  }
+  if (isRecurringApero(event.title)) return { label: 'Entrée libre', tone: 'free' };
+  if (event.registration_url) return { label: 'Sur réservation', tone: 'default' };
+  return null;
+}
+
 export function getEventChips(event: ChipEvent, { past = false } = {}): EventChip[] {
   const chips: EventChip[] = [];
   if (!past && hasTicketing(event)) {
