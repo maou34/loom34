@@ -39,4 +39,4 @@ Disallow: /src/
 Disallow: /node_modules/
 
 # Informations de contact
-# Contact: contactloom34@gmail.com
+# Contact: contact@lgbt-loom.fr

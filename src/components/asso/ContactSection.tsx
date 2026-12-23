@@ -3,6 +3,7 @@ import { CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { db } from '@/db/client';
 import { cn } from '@/lib/utils';
+import { ASSOCIATION } from '@/lib/association';
 import { btnPrimary, pageFocus } from '@/components/site/styles';
 
 const SUBJECTS = ['Adhésion', 'Un événement', 'Devenir partenaire', 'Autre'];
@@ -48,7 +49,7 @@ export default function ContactSection() {
       setForm({ name: '', email: '', subject: SUBJECTS[0], message: '', website: '' });
     } catch (err) {
       console.error('Contact form error:', err);
-      toast.error("Le message n'a pas pu être envoyé. Réessayez, ou écrivez-nous à contactloom34@gmail.com.");
+      toast.error(`Le message n'a pas pu être envoyé. Réessayez, ou écrivez-nous à ${ASSOCIATION.email}.`);
     } finally {
       setSending(false);
     }

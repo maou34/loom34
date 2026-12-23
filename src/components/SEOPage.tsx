@@ -1,6 +1,7 @@
 import React from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useLocation } from 'react-router';
+import { ASSOCIATION } from '@/lib/association';
 
 interface SEOPageProps {
   title?: string;
@@ -85,7 +86,7 @@ const SEOPage: React.FC<SEOPageProps> = ({
       <meta name="ICBM" content="43.610769, 3.876716" />
       
       {/* Métadonnées de contact et organisation */}
-      <meta name="contact" content="contactloom34@gmail.com" />
+      <meta name="contact" content={ASSOCIATION.email} />
       <meta name="author" content="LOOM - Les Ours Occitanie Montpellier" />
       <meta name="revisit-after" content="7 days" />
       

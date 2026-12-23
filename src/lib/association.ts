@@ -7,6 +7,6 @@ export const ASSOCIATION = {
   address: '49 rue du Faubourg Saint-Jaumes, bâtiment E, 34000 Montpellier',
   phone: '07 67 17 91 00',
   phoneHref: 'tel:+33767179100',
-  email: 'contactloom34@gmail.com',
+  email: 'contact@lgbt-loom.fr',
   president: 'Stéphane Lossilla',
 };

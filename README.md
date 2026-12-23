@@ -170,4 +170,4 @@ sudo systemctl restart loom-upload  # seulement si server/ ou les dépendances o
 - les règles d'accès de la base ;
 - le thème et les pièges connus.
 
-Contact : [contactloom34@gmail.com](mailto:contactloom34@gmail.com).
+Contact : [contact@lgbt-loom.fr](mailto:contact@lgbt-loom.fr).
