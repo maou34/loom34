@@ -7,6 +7,7 @@ import { promises as fsp } from 'fs';
 import { compressImage, detectImageFormat } from './imageCompression.js';
 import { authConfigured, requireAdmin } from './auth.js';
 import { serverStatus } from './status.js';
+import { registerSharePreview } from './sharePreview.js';
 
 const app = express();
 
@@ -317,6 +318,9 @@ app.delete('/upload/images', requireAdmin, express.json(), async (req, res) => {
 });
 
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
+
+// Aperçus de partage Facebook / WhatsApp… (nginx y envoie seulement les robots, cf. sharePreview.js)
+registerSharePreview(app);
 
 // État du serveur pour le tableau de bord de l'admin (disque, mémoire, certificat,
 // dernier déploiement) : réservé aux admins, ces informations n'ont pas à être publiques.
