@@ -25,6 +25,8 @@ const Profile = lazy(() => import("./pages/auth/Profile"));
 const AdminDashboard = lazy(() => import("./pages/admin/Dashboard"));
 const AdminArticles = lazy(() => import("./pages/admin/Articles"));
 const AdminEvents = lazy(() => import("./pages/admin/Events"));
+const AdminEventEdit = lazy(() => import("./pages/admin/EventEdit"));
+const AdminArticleEdit = lazy(() => import("./pages/admin/ArticleEdit"));
 const AdminGallery = lazy(() => import("./pages/admin/Gallery"));
 const AdminUsers = lazy(() => import("./pages/admin/Users"));
 const AdminTickets = lazy(() => import("./pages/admin/Tickets"));
@@ -94,7 +96,11 @@ function RouteReload() {
     let pageTitle = PAGE_TITLES[location.pathname] || "LOOM - Les Ours Occitanie Montpellier";
 
     // Gestion spéciale pour les pages avec slug
-    if (location.pathname.startsWith("/articles/")) {
+    if (location.pathname.startsWith("/admin/articles/")) {
+      pageTitle = location.pathname.endsWith("/nouveau") ? "LOOM Admin - Nouvel article" : "LOOM Admin - Modifier l'article";
+    } else if (location.pathname.startsWith("/admin/events/")) {
+      pageTitle = location.pathname.endsWith("/nouveau") ? "LOOM Admin - Nouvel événement" : "LOOM Admin - Modifier l'événement";
+    } else if (location.pathname.startsWith("/articles/")) {
       pageTitle = "LOOM - Article";
     } else if (location.pathname.startsWith("/events/")) {
       pageTitle = "LOOM - Événement";
@@ -220,7 +226,9 @@ const App = () => {
                   <Route element={<RequireAdmin />}>
                     <Route path="/admin/dashboard" element={<AdminDashboard />} />
                     <Route path="/admin/articles" element={<AdminArticles />} />
+                    <Route path="/admin/articles/:id" element={<AdminArticleEdit />} />
                     <Route path="/admin/events" element={<AdminEvents />} />
+                    <Route path="/admin/events/:id" element={<AdminEventEdit />} />
                     <Route path="/admin/gallery" element={<AdminGallery />} />
                     <Route path="/admin/users" element={<AdminUsers />} />
                     <Route path="/admin/tickets" element={<AdminTickets />} />

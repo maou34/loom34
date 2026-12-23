@@ -141,12 +141,12 @@ export default function AdminDashboard() {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem asChild>
-              <Link to="/admin/events?nouveau=1">
+              <Link to="/admin/events/nouveau">
                 <CalendarDays className="mr-2 h-4 w-4" /> Un événement
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <Link to="/admin/articles?nouveau=1">
+              <Link to="/admin/articles/nouveau">
                 <FileText className="mr-2 h-4 w-4" /> Un article
               </Link>
             </DropdownMenuItem>

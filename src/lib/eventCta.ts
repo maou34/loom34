@@ -1,5 +1,6 @@
 import type { Tables } from '@/db/types';
 import { closedLabel, getTicketAvailability, hasTicketing, isBookable } from '@/lib/ticketing';
+import { daysUntil } from '@/lib/eventDates';
 
 /**
  * Bouton principal d'une carte d'événement (accueil, agenda) :
@@ -36,3 +37,7 @@ export function getEventCta(event: CtaEvent): EventCta {
   }
   return { kind: 'link', label: "Voir l'événement", to: `/events/${event.slug}`, ariaLabel: `Voir l'événement : ${event.title}` };
 }
+
+/** Billetterie ouverte et événement à venir : la fiche affiche la barre fixe « S'inscrire » sur mobile. */
+export const eventCanBook = (event: Tables<'events'>) =>
+  hasTicketing(event) && isBookable(getTicketAvailability(event)) && daysUntil(event.date) >= 0;

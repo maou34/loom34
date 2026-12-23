@@ -44,7 +44,7 @@ const FORM_TYPE_PATH: Record<string, string> = {
 export const hasTicketing = (info?: Partial<TicketingInfo> | null): boolean => !!info?.helloasso_form_slug;
 
 /** URL publique du formulaire HelloAsso (page plein écran). */
-export const getHelloAssoFormUrl = (info: TicketingInfo): string => {
+export const getHelloAssoFormUrl = (info: Pick<TicketingInfo, 'helloasso_form_type' | 'helloasso_form_slug'>): string => {
   const path = FORM_TYPE_PATH[info.helloasso_form_type] ?? FORM_TYPE_PATH.Event;
   return `${HELLOASSO_BASE_URL}/associations/${HELLOASSO_ORG_SLUG}/${path}/${info.helloasso_form_slug}`;
 };
@@ -69,6 +69,52 @@ export const normalizeHelloAssoSlug = (input: string): string | null => {
     return value.replace(/^\/+|\/+$/g, '');
   }
 };
+
+/**
+ * Ce que l'admin a collé dans « Lien d'inscription » (un seul champ) :
+ * - billetterie HelloAsso de l'association (…/associations/<org>/evenements/<slug>,
+ *   avec ou sans /widget) → l'événement est relié à la billetterie (tarifs,
+ *   places, iframe) ;
+ * - tout autre lien http(s), y compris un autre formulaire HelloAsso (adhésion,
+ *   autre association) → simple bouton « S'inscrire » vers ce lien ;
+ * - autre chose → invalide.
+ */
+export type RegistrationLink =
+  | { kind: 'none' }
+  | { kind: 'helloasso'; slug: string; formType: string }
+  | { kind: 'link'; url: string; note?: string }
+  | { kind: 'invalid'; reason: string };
+
+const HELLOASSO_HOST = /(^|\.)helloasso(-sandbox)?\.com$/i;
+
+export const parseRegistrationLink = (input: string): RegistrationLink => {
+  const value = input.trim();
+  if (!value) return { kind: 'none' };
+  let url: URL;
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`);
+  } catch {
+    return { kind: 'invalid', reason: "Ce n'est pas une adresse web : collez le lien complet (https://…)." };
+  }
+  if (!/^https?:$/.test(url.protocol) || !url.hostname.includes('.')) {
+    return { kind: 'invalid', reason: "Ce n'est pas une adresse web : collez le lien complet (https://…)." };
+  }
+  if (HELLOASSO_HOST.test(url.hostname)) {
+    const [root, org, type, slug] = url.pathname.split('/').filter(Boolean);
+    if (root === 'associations' && type === FORM_TYPE_PATH.Event && slug) {
+      if (org === HELLOASSO_ORG_SLUG) return { kind: 'helloasso', slug: decodeURIComponent(slug), formType: 'Event' };
+      return { kind: 'link', url: url.href, note: "Billetterie d'une autre association : simple lien, sans tarifs ni places sur le site." };
+    }
+    return { kind: 'link', url: url.href, note: "Lien HelloAsso qui n'est pas une billetterie d'événement : simple lien, sans tarifs ni places sur le site." };
+  }
+  return { kind: 'link', url: url.href };
+};
+
+/** Valeur à afficher dans « Lien d'inscription » pour un événement enregistré. */
+export const registrationLinkValue = (
+  event: Pick<Tables<'events'>, 'helloasso_form_slug' | 'helloasso_form_type' | 'registration_url'>,
+): string =>
+  event.helloasso_form_slug ? getHelloAssoFormUrl(event) : event.registration_url ?? '';
 
 /** Jauge effective : celle de l'admin si renseignée, sinon la limite des tarifs HelloAsso. */
 export const getCapacity = (info: Pick<TicketingInfo, 'ticket_capacity' | 'helloasso_capacity'>): number | null =>

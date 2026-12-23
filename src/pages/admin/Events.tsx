@@ -4,14 +4,13 @@ import AdminLayout from "@/components/admin/AdminLayout";
 import { db } from "@/db/client";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Plus, Edit, Trash2, Eye, CalendarDays, Search, MapPin, Clock, CheckCircle2, XCircle, MoreHorizontal, Copy, Ticket, Repeat } from "lucide-react";
+import { Plus, Edit, Trash2, Eye, CalendarDays, Search, MapPin, CheckCircle2, XCircle, MoreHorizontal, Copy, Ticket, Repeat } from "lucide-react";
 import RegularMeetupsDialog from "@/components/admin/RegularMeetupsDialog";
 import PublishToggle from "@/components/admin/PublishToggle";
 import { ClearFiltersButton, FilterSelect } from "@/components/admin/ListFilters";
 import { ALL, useUrlFilters } from "@/lib/urlFilters";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { slugify } from "@/lib/slug";
 import { 
   Dialog, 
   DialogContent, 
@@ -20,17 +19,7 @@ import {
   DialogFooter
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { useAuth } from "@/contexts/AuthContext";
-import ImageUpload from "@/components/admin/ImageUpload";
-import { format } from "date-fns";
-import { fr } from "date-fns/locale";
-import MDEditor from '@uiw/react-md-editor';
-import '@uiw/react-md-editor/markdown-editor.css';
-import '@uiw/react-markdown-preview/markdown.css';
-import { Badge } from "@/components/ui/badge";
-import { getCapacity, isSaleEnded, normalizeHelloAssoSlug } from "@/lib/ticketing";
+import { getCapacity, isSaleEnded } from "@/lib/ticketing";
 import { eventCity, sortCities } from "@/lib/eventPlace";
 import { geocodeAddress } from "@/lib/geocode";
 import { dateBlockParts, eventDay, formatCountdown, isRecurringApero, todayISO } from "@/lib/eventDates";
@@ -39,12 +28,9 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-
-const LOCATION_EXAMPLE = "« Le Marvelous, 3 rue Saint-Ravy, 34000 Montpellier »";
 
 type ListTab = "upcoming" | "past" | "drafts";
 const LIST_TABS: { id: ListTab; label: string }[] = [
@@ -77,31 +63,6 @@ function groupEventsByMonth<T extends { date: string }>(events: T[]) {
   return groups;
 }
 
-const formatDate = (dateStr: string) => {
-  return new Date(dateStr).toLocaleDateString('fr-FR', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
-  });
-};
-
-// 23505 = violation d'unicité (index events_helloasso_form_slug_key, entre autres).
-const describeSaveError = (error: unknown) => {
-  const code = error && typeof error === 'object' && 'code' in error ? (error as { code?: unknown }).code : undefined;
-  if (code === '23505' && errorMessage(error).includes('helloasso_form_slug')) {
-    return "ce formulaire HelloAsso est déjà rattaché à un autre événement";
-  }
-  return errorMessage(error);
-};
-
-// "" → null (pas de jauge) ; entier > 0 → nombre ; sinon undefined (invalide).
-const parseCapacity = (value: string): number | null | undefined => {
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  const n = Number(trimmed);
-  return Number.isInteger(n) && n > 0 ? n : undefined;
-};
-
 interface Event {
   id: string;
   title: string;
@@ -125,20 +86,6 @@ interface Event {
   longitude: number | null;
 }
 
-/**
- * Coordonnées du lieu pour le plan OpenStreetMap de la fiche, recalculées
- * seulement si le lieu a changé (ou n'a pas encore de coordonnées).
- * Adresse introuvable : on enregistre quand même, sans plan.
- */
-const coordinatesFor = async (location: string, previous?: Event | null) => {
-  if (previous && previous.location === location && previous.latitude !== null && previous.longitude !== null) return {};
-  const found = await geocodeAddress(location);
-  if (!found) {
-    toast.warning("Adresse introuvable sur OpenStreetMap : la fiche affichera le lien d'itinéraire, sans plan.");
-  }
-  return found ?? { latitude: null, longitude: null };
-};
-
 const formatShortDateTime = (iso: string) =>
   new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -157,30 +104,11 @@ export default function AdminEvents() {
   const [events, setEvents] = useState<Event[]>([]);
   const [filteredEvents, setFilteredEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isCreating, setIsCreating] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [meetupsOpen, setMeetupsOpen] = useState(false);
-  const { user } = useAuth();
   
-  // Form state for new/edit event
-  const [eventForm, setEventForm] = useState({
-    title: "",
-    location: "",
-    date: "",
-    time: "",
-    description: "",
-    image: "https://placehold.co/600x400?text=Event+Image",
-    published: false,
-    slug: "",
-    registration_url: "",
-    helloasso_form_slug: "",
-    ticket_capacity: "",
-    ticket_member_discount: false
-  });
-
   useEffect(() => {
     fetchEvents();
   }, []);
@@ -287,185 +215,14 @@ export default function AdminEvents() {
     }
   }
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target;
-    setEventForm({ ...eventForm, [name]: value });
-    
-    // Adresse calculée depuis le titre à la création ou tant que le contenu n'est pas
-    
-    // publié ; une fois publié, son adresse ne change plus toute seule (liens partagés).
-    
-    if (name === "title" && (isCreating || !selectedEvent?.published)) {
-    
-      setEventForm(prev => ({ ...prev, slug: slugify(value) }));
-    
-    }
-  };
+  const navigate = useNavigate();
+  const newEvent = () => navigate("/admin/events/nouveau");
 
-  const handleSwitchChange = (checked: boolean) => {
-    setEventForm({ ...eventForm, published: checked });
-  };
-
-  const resetForm = () => {
-    setEventForm({
-      title: "",
-      location: "",
-      date: "",
-      time: "",
-      description: "",
-      image: "https://placehold.co/600x400?text=Event+Image",
-      published: false,
-      slug: "",
-      registration_url: "",
-      helloasso_form_slug: "",
-      ticket_capacity: "",
-      ticket_member_discount: false
-    });
-    setIsCreating(true);
-    setSelectedEvent(null);
-    setDialogOpen(true);
-  };
-
-  // « Créer » depuis le tableau de bord : /admin/…?nouveau=1 ouvre directement le formulaire
+  // Ancien lien « Créer » (/admin/events?nouveau=1) : ouvre la page de création
   useEffect(() => {
-    if (!searchParams.has("nouveau")) return;
-    resetForm();
-    setSearchParams(
-      (params) => {
-        params.delete("nouveau");
-        return params;
-      },
-      { replace: true },
-    );
+    if (searchParams.has("nouveau")) navigate("/admin/events/nouveau", { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const handleCreateEvent = async () => {
-    try {
-      const { title, location, date, time, description, image, published, slug, registration_url, helloasso_form_slug, ticket_capacity, ticket_member_discount } = eventForm;
-      
-      if (!title || !location || !date || !time || !description || !slug) {
-        toast.error("Veuillez remplir tous les champs obligatoires");
-        return;
-      }
-
-      // Filtre par ville de l'agenda : la ville doit être lisible dans le lieu.
-      // Pas exigé pour les événements passés (anciens lieux saisis sans ville).
-      if (date >= todayISO() && !eventCity(location)) {
-        toast.error(`Indiquez l'adresse complète du lieu, avec le code postal et la ville (ex. ${LOCATION_EXAMPLE})`);
-        return;
-      }
-
-      const capacity = parseCapacity(ticket_capacity);
-      if (capacity === undefined) {
-        toast.error("La jauge doit être un nombre entier de places supérieur à 0");
-        return;
-      }
-      
-      const newEvent = {
-        title,
-        location,
-        date,
-        time,
-        description,
-        image,
-        published,
-        slug,
-        registration_url: registration_url || null,
-        helloasso_form_slug: normalizeHelloAssoSlug(helloasso_form_slug),
-        ticket_capacity: capacity,
-        ticket_member_discount,
-        author_id: user?.id,
-        ...(await coordinatesFor(location)),
-      };
-      
-      const { data, error } = await db
-        .from('events')
-        .insert(newEvent)
-        .select()
-        .single();
-        
-      if (error) throw error;
-      
-      toast.success("Événement créé avec succès");
-      fetchEvents();
-      setDialogOpen(false);
-    } catch (error) {
-      console.error("Error creating event:", error);
-      toast.error("Erreur lors de la création de l'événement: " + describeSaveError(error));
-    }
-  };
-
-  const handleUpdateEvent = async () => {
-    if (!selectedEvent) return;
-    
-    try {
-      const { title, location, date, time, description, image, published, slug, registration_url, helloasso_form_slug, ticket_capacity, ticket_member_discount } = eventForm;
-      
-      if (!title || !location || !date || !time || !description || !slug) {
-        toast.error("Veuillez remplir tous les champs obligatoires");
-        return;
-      }
-
-      // Filtre par ville de l'agenda : la ville doit être lisible dans le lieu.
-      // Pas exigé pour les événements passés (anciens lieux saisis sans ville).
-      if (date >= todayISO() && !eventCity(location)) {
-        toast.error(`Indiquez l'adresse complète du lieu, avec le code postal et la ville (ex. ${LOCATION_EXAMPLE})`);
-        return;
-      }
-
-      const capacity = parseCapacity(ticket_capacity);
-      if (capacity === undefined) {
-        toast.error("La jauge doit être un nombre entier de places supérieur à 0");
-        return;
-      }
-      
-      const newFormSlug = normalizeHelloAssoSlug(helloasso_form_slug);
-      const updatedEvent = {
-        title,
-        location,
-        date,
-        time,
-        description,
-        image,
-        published,
-        slug,
-        registration_url: registration_url || null,
-        helloasso_form_slug: newFormSlug,
-        ticket_capacity: capacity,
-        ticket_member_discount,
-        updated_at: new Date().toISOString(),
-        ...(await coordinatesFor(location, selectedEvent)),
-        // Formulaire HelloAsso changé ou retiré : les données synchronisées
-        // concernent l'ancien formulaire, on les vide jusqu'à la prochaine
-        // synchro (sync-events). La jauge, saisie ici, est conservée.
-        ...(newFormSlug !== selectedEvent.helloasso_form_slug && {
-          tickets_sold: null,
-          tickets_sold_discounted: null,
-          ticket_prices: null,
-          helloasso_synced_at: null,
-          // Nouvelle billetterie : sa date d'ouverture pourra de nouveau publier l'événement.
-          helloasso_sale_start_date: null,
-          helloasso_sale_end_date: null,
-          helloasso_auto_published_at: null,
-        }),
-      };
-      
-      const { error } = await db
-        .from('events')
-        .update(updatedEvent)
-        .eq('id', selectedEvent.id);
-        
-      if (error) throw error;
-      
-      toast.success("Événement mis à jour avec succès");
-      fetchEvents();
-      setDialogOpen(false);
-    } catch (error) {
-      console.error("Error updating event:", error);
-      toast.error("Erreur lors de la mise à jour de l'événement: " + describeSaveError(error));
-    }
-  };
 
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
@@ -515,52 +272,14 @@ export default function AdminEvents() {
     }
   };
 
-  const editEvent = (event: Event) => {
-    setSelectedEvent(event);
-    setEventForm({
-      title: event.title,
-      location: event.location,
-      date: event.date,
-      time: event.time,
-      description: event.description,
-      image: event.image,
-      published: event.published,
-      slug: event.slug,
-      registration_url: event.registration_url || "",
-      helloasso_form_slug: event.helloasso_form_slug || "",
-      ticket_capacity: event.ticket_capacity?.toString() ?? "",
-      ticket_member_discount: event.ticket_member_discount
-    });
-    setIsCreating(false);
-    setDialogOpen(true);
-  };
+  const editEvent = (event: Event) => navigate(`/admin/events/${event.id}`);
 
   const confirmDelete = (event: Event) => {
     setSelectedEvent(event);
     setDeleteDialogOpen(true);
   };
 
-  const duplicateEvent = (event: Event) => {
-    setSelectedEvent(null);
-    setEventForm({
-      title: event.title,
-      location: event.location,
-      date: "",
-      time: event.time,
-      description: event.description,
-      image: event.image,
-      published: false,
-      slug: `${event.slug}-copie-${Date.now().toString(36)}`,
-      registration_url: event.registration_url || "",
-      // Un formulaire HelloAsso ne peut être rattaché qu'à un seul événement
-      helloasso_form_slug: "",
-      ticket_capacity: event.ticket_capacity?.toString() ?? "",
-      ticket_member_discount: event.ticket_member_discount
-    });
-    setIsCreating(true);
-    setDialogOpen(true);
-    toast.info("Événement dupliqué : il ne reste qu'à définir la nouvelle date");
-  };
+  const duplicateEvent = (event: Event) => navigate(`/admin/events/nouveau?copie=${event.id}`);
 
   return (
     <AdminLayout
@@ -571,7 +290,7 @@ export default function AdminEvents() {
             <Repeat className="h-4 w-4 sm:mr-2" />
             <span className="sr-only sm:not-sr-only">Rendez-vous réguliers</span>
           </Button>
-          <Button className="bg-primary text-primary-foreground hover:bg-primary/90" onClick={resetForm}>
+          <Button className="bg-primary text-primary-foreground hover:bg-primary/90" onClick={newEvent}>
             <Plus className="h-4 w-4 sm:mr-2" />
             <span className="sr-only sm:not-sr-only">Nouvel événement</span>
           </Button>
@@ -630,7 +349,7 @@ export default function AdminEvents() {
             <CalendarDays aria-hidden="true" className="h-8 w-8 text-loom-text-muted" />
             <p className="font-bold">{searchQuery || activeCount > 0 ? "Aucun événement ne correspond" : listTab === "drafts" ? "Aucun brouillon" : "Aucun événement"}</p>
             {listTab === "upcoming" && !searchQuery && activeCount === 0 && (
-              <Button onClick={resetForm} variant="outline" className="mt-2">
+              <Button onClick={newEvent} variant="outline" className="mt-2">
                 Créer un événement
               </Button>
             )}
@@ -718,229 +437,6 @@ export default function AdminEvents() {
           </div>
         )}
       </div>
-
-      {/* Event Form Dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-2xl font-bold">
-              {isCreating ? "Créer un nouvel événement" : "Modifier l'événement"}
-            </DialogTitle>
-          </DialogHeader>
-          
-          <div className="grid gap-6 py-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <Label htmlFor="title">Titre</Label>
-                <Input
-                  id="title"
-                  name="title"
-                  value={eventForm.title}
-                  onChange={handleInputChange}
-                  placeholder="Titre de l'événement"
-                  className="text-lg"
-                />
-              </div>
-              
-              <div className="space-y-2">
-                <Label htmlFor="slug">Adresse de la page sur le site</Label>
-                <Input
-                  id="slug"
-                  name="slug"
-                  value={eventForm.slug}
-                  onChange={handleInputChange}
-                  onBlur={() => setEventForm(prev => ({ ...prev, slug: slugify(prev.slug) }))}
-                  placeholder="url-de-l-evenement"
-                />
-                <p className="text-xs text-gray-500">
-                  lgbt-loom.fr/events/<span className="font-medium">{eventForm.slug || "…"}</span> — remplie
-                  depuis le titre tant que l'événement n'est pas publié ; la changer ensuite garde l'ancienne adresse en redirection.
-                  À ne pas confondre avec la billetterie HelloAsso plus bas.
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="space-y-2">
-                <Label htmlFor="date">Date</Label>
-                <Input
-                  id="date"
-                  name="date"
-                  type="date"
-                  value={eventForm.date}
-                  onChange={handleInputChange}
-                />
-              </div>
-              
-              <div className="space-y-2">
-                <Label htmlFor="time">Heure</Label>
-                <Input
-                  id="time"
-                  name="time"
-                  type="time"
-                  value={eventForm.time}
-                  onChange={handleInputChange}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="location">Lieu (adresse complète)</Label>
-                <Input
-                  id="location"
-                  name="location"
-                  value={eventForm.location}
-                  onChange={handleInputChange}
-                  placeholder="Le Marvelous, 3 rue Saint-Ravy, 34000 Montpellier"
-                  aria-describedby="location-help"
-                />
-                <p id="location-help" className="text-xs text-muted-foreground">
-                  Nom du lieu, adresse, code postal et ville : la ville sert au filtre de l'agenda, l'adresse à l'itinéraire.
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <Label htmlFor="registration_url">Lien d'inscription (Optionnel)</Label>
-                <Input
-                  id="registration_url"
-                  name="registration_url"
-                  value={eventForm.registration_url}
-                  onChange={handleInputChange}
-                  placeholder="https://..."
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label>Statut de publication</Label>
-                <div className="flex items-center space-x-4 border rounded-lg p-3 bg-gray-50">
-                  <Switch
-                    id="published"
-                    checked={eventForm.published}
-                    onCheckedChange={handleSwitchChange}
-                  />
-                  <Label htmlFor="published" className="cursor-pointer font-medium">
-                    {eventForm.published ? (
-                      <span className="text-green-600 flex items-center"><CheckCircle2 className="w-4 h-4 mr-1"/> Publié</span>
-                    ) : (
-                      <span className="text-gray-500 flex items-center"><XCircle className="w-4 h-4 mr-1"/> Brouillon</span>
-                    )}
-                  </Label>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="space-y-2 md:col-span-2">
-                <Label htmlFor="helloasso_form_slug">Billetterie HelloAsso (Optionnel)</Label>
-                <Input
-                  id="helloasso_form_slug"
-                  name="helloasso_form_slug"
-                  value={eventForm.helloasso_form_slug}
-                  onChange={handleInputChange}
-                  placeholder="Lien ou slug du formulaire, ex : loom-fete-son-anniversaire"
-                />
-                <p className="text-xs text-gray-500">
-                  Rempli automatiquement pour les billetteries créées sur HelloAsso (import toutes les
-                  15 min). Sinon, colle le lien de la billetterie ou juste son slug. Le lien
-                  d'inscription ci-dessus est alors ignoré.
-                </p>
-                {eventForm.helloasso_form_slug && (
-                  <p className="text-xs text-orange-700 bg-orange-50 border border-orange-200 rounded-md px-2 py-1.5">
-                    HelloAsso fait foi : titre, date, heure, lieu et image sont recopiés depuis la
-                    billetterie à chaque synchro. Modifie-les sur HelloAsso, pas ici, sinon tes
-                    changements seront écrasés. La description, elle, est reprise de HelloAsso à
-                    l'import puis se modifie ici. La jauge et le tarif réduit restent à régler ici.
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="ticket_capacity">Jauge (facultatif)</Label>
-                <Input
-                  id="ticket_capacity"
-                  name="ticket_capacity"
-                  type="number"
-                  min={1}
-                  step={1}
-                  inputMode="numeric"
-                  value={eventForm.ticket_capacity}
-                  onChange={handleInputChange}
-                  placeholder={
-                    !isCreating && selectedEvent?.helloasso_capacity
-                      ? `${selectedEvent.helloasso_capacity} (HelloAsso)`
-                      : "ex : 30"
-                  }
-                />
-                <p className="text-xs text-gray-500">
-                  {!isCreating && selectedEvent?.helloasso_capacity
-                    ? `HelloAsso : ${selectedEvent.helloasso_capacity} places (limite du tarif). Ne remplir que pour la remplacer.`
-                    : "Reprise automatiquement de la limite du tarif HelloAsso. À remplir seulement si la limite n'est réglée qu'au niveau global chez HelloAsso, qui ne la transmet pas."}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start space-x-4 border rounded-lg p-3 bg-gray-50">
-              <Switch
-                id="ticket_member_discount"
-                checked={eventForm.ticket_member_discount}
-                onCheckedChange={(checked) => setEventForm(prev => ({ ...prev, ticket_member_discount: checked }))}
-              />
-              <div className="space-y-1">
-                <Label htmlFor="ticket_member_discount" className="cursor-pointer font-medium">
-                  Tarif réduit adhérent avec code promo
-                </Label>
-                <p className="text-xs text-gray-500">
-                  Affiche « Tarif réduit pour les adhérents, avec le code promo LOOM » sous le prix.
-                  HelloAsso ne permet pas de savoir si un code promo existe : coche si tu en as créé un.
-                  Le nombre de billets vendus avec un code promo est compté automatiquement.
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Image de couverture</Label>
-              <p className="text-sm text-muted-foreground">
-                Format paysage recommandé : <strong>1200 × 628 px</strong> (comme une couverture d'événement Facebook). Sur le site, elle est affichée
-                sur 420 px de haut au maximum ; une image plus haute est réduite avec des bandes sur les côtés.
-              </p>
-              <div className="border-2 border-dashed border-gray-200 rounded-xl p-4 bg-gray-50/50">
-                <ImageUpload onUploadComplete={(url) => setEventForm(prev => ({ ...prev, image: url }))} />
-                {eventForm.image && (
-                  <div className="mt-4 relative aspect-[1200/628] w-full max-w-md mx-auto overflow-hidden rounded-lg border border-gray-200 bg-gray-100 shadow-sm">
-                    <img src={eventForm.image} alt="Aperçu de l'image de couverture" className="w-full h-full object-contain" />
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Description</Label>
-              <div className="min-h-[400px] border rounded-lg overflow-hidden">
-                <MDEditor
-                  value={eventForm.description}
-                  onChange={value => setEventForm(prev => ({ ...prev, description: value || '' }))}
-                  height={400}
-                  preview="edit"
-                  visibleDragbar={false}
-                />
-              </div>
-            </div>
-          </div>
-
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>
-              Annuler
-            </Button>
-            <Button 
-              className="bg-primary text-primary-foreground hover:bg-primary/90"
-              onClick={isCreating ? handleCreateEvent : handleUpdateEvent}
-            >
-              {isCreating ? "Créer l'événement" : "Enregistrer les modifications"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
