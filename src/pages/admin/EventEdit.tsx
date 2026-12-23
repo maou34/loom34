@@ -176,6 +176,13 @@ export default function EventEdit() {
   const [errors, setErrors] = useState<Errors>({});
   const [mode, setMode] = useState<EditorMode>("edit");
   const [deleteOpen, setDeleteOpen] = useState(false);
+  /**
+   * Code adhérent (code promo HelloAsso réservé aux adhérents) : table privée
+   * event_member_codes, lisible par les seuls admins, reprise par la newsletter.
+   * Jamais une colonne de `events`, que les visiteurs peuvent lire.
+   */
+  const [memberCode, setMemberCode] = useState("");
+  const [memberCodeSnapshot, setMemberCodeSnapshot] = useState("");
 
   // Chargement : l'événement à modifier, ou celui à dupliquer
   useEffect(() => {
@@ -210,10 +217,17 @@ export default function EventEdit() {
         setForm(copy);
         setSnapshot(EMPTY_FORM);
         toast.info("Événement dupliqué en brouillon : il reste à choisir la date.");
+        setMemberCode("");
+        setMemberCodeSnapshot("");
       } else {
         setSaved(data);
         setForm(formFromRow(data));
         setSnapshot(formFromRow(data));
+        const { data: mc, error: mcError } = await db.from("event_member_codes").select("code").eq("event_id", data.id).maybeSingle();
+        if (mcError) console.error("Code adhérent illisible :", mcError.message);
+        if (cancelled) return;
+        setMemberCode(mc?.code ?? "");
+        setMemberCodeSnapshot(mc?.code ?? "");
       }
       setErrors({});
       setLoading(false);
@@ -223,7 +237,10 @@ export default function EventEdit() {
     };
   }, [id, isNew, copyFrom, navigate]);
 
-  const dirty = useMemo(() => JSON.stringify(form) !== JSON.stringify(snapshot), [form, snapshot]);
+  const dirty = useMemo(
+    () => JSON.stringify(form) !== JSON.stringify(snapshot) || memberCode !== memberCodeSnapshot,
+    [form, snapshot, memberCode, memberCodeSnapshot],
+  );
   const link = useMemo(() => parseRegistrationLink(form.link), [form.link]);
   const linkedHelloAsso = link.kind === "helloasso" ? link.slug : null;
   const syncedForm = !!saved?.helloasso_form_slug && saved.helloasso_form_slug === linkedHelloAsso;
@@ -253,6 +270,18 @@ export default function EventEdit() {
     if (parseCapacity(form.ticket_capacity) === undefined) e.ticket_capacity = "Un nombre entier de places, supérieur à 0.";
     if (link.kind !== "helloasso" && !form.admission) e.admission = "Choisissez « Entrée libre » ou « Sur réservation ».";
     return e;
+  };
+
+  /** Code adhérent : seulement pour une billetterie HelloAsso ; vide = supprimé. */
+  const saveMemberCode = async (eventId: string) => {
+    if (link.kind !== "helloasso" || memberCode.trim() === memberCodeSnapshot) return;
+    const code = memberCode.trim();
+    const { error } = code
+      ? await db.from("event_member_codes").upsert({ event_id: eventId, code })
+      : await db.from("event_member_codes").delete().eq("event_id", eventId);
+    if (error) throw new Error(`code adhérent : ${error.message}`);
+    setMemberCode(code);
+    setMemberCodeSnapshot(code);
   };
 
   /** Plan OpenStreetMap : recalculé seulement si le lieu a changé (ou n'a pas encore de coordonnées). */
@@ -305,6 +334,7 @@ export default function EventEdit() {
         setSaved(data);
         setForm(formFromRow(data));
         setSnapshot(formFromRow(data));
+        await saveMemberCode(data.id);
         toast.success("Événement créé");
         navigate(`/admin/events/${data.id}`, { replace: true });
       } else {
@@ -329,6 +359,7 @@ export default function EventEdit() {
         setSaved(data);
         setForm(formFromRow(data));
         setSnapshot(formFromRow(data));
+        await saveMemberCode(data.id);
         toast.success("Modifications enregistrées");
       }
       void queryClient.invalidateQueries({ queryKey: ["event"] });
@@ -685,6 +716,28 @@ export default function EventEdit() {
                 </p>
               </div>
             </div>
+
+            {form.ticket_member_discount && (
+              <div className="flex flex-col gap-1.5 rounded-xl border border-dashed border-amber-400 bg-amber-50 p-3">
+                <label htmlFor="event-member-code" className="text-sm font-semibold">
+                  Code adhérent (privé) <span className="font-normal text-loom-text-muted">(facultatif)</span>
+                </label>
+                <Input
+                  id="event-member-code"
+                  value={memberCode}
+                  maxLength={40}
+                  autoComplete="off"
+                  onChange={(e) => setMemberCode(e.target.value.toUpperCase())}
+                  placeholder="Ex. SECSAN2026"
+                  className="max-w-xs font-mono uppercase tracking-wide"
+                  aria-describedby="event-member-code-hint"
+                />
+                <p id="event-member-code-hint" className="text-xs text-loom-text-muted">
+                  Le code promo HelloAsso réservé aux adhérents. Il n'apparaît <strong>jamais</strong> sur le site public : seule la newsletter
+                  l'envoie aux adhérents.
+                </p>
+              </div>
+            )}
           </>
         )}
       </EditorSection>

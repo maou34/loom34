@@ -12,6 +12,7 @@ import {
   Image as ImageIcon,
   LayoutDashboard,
   LogOut,
+  Mail,
   Menu as MenuIcon,
   MessageSquare,
   MoreHorizontal,
@@ -57,6 +58,7 @@ const NAV: NavGroup[] = [
     items: [
       { title: "Événements", href: "/admin/events", icon: CalendarDays },
       { title: "Articles", href: "/admin/articles", icon: FileText },
+      { title: "Newsletter", href: "/admin/newsletter", icon: Mail },
       { title: "Galerie photos", href: "/admin/gallery", icon: ImageIcon },
     ],
   },

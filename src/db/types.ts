@@ -507,6 +507,132 @@ export type Database = {
           }
         ]
       }
+      event_member_codes: {
+        // Admins seulement (RLS) : codes promo adhérents, jamais lisibles par les visiteurs
+        Row: {
+          event_id: string
+          code: string
+          updated_at: string
+        }
+        Insert: {
+          event_id: string
+          code: string
+          updated_at?: string
+        }
+        Update: {
+          event_id?: string
+          code?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      newsletter_settings: {
+        // Une ligne (id = 1), admins seulement. La clé Brevo est dans le Vault, pas ici
+        Row: {
+          id: number
+          brevo_list_id: number | null
+          brevo_list_name: string | null
+          sender_name: string
+          sender_email: string | null
+          reply_to: string
+          brevo_key_hint: string | null
+          brevo_key_set_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: number
+          brevo_list_id?: number | null
+          brevo_list_name?: string | null
+          sender_name?: string
+          sender_email?: string | null
+          reply_to?: string
+          brevo_key_hint?: string | null
+          brevo_key_set_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          brevo_list_id?: number | null
+          brevo_list_name?: string | null
+          sender_name?: string
+          sender_email?: string | null
+          reply_to?: string
+          brevo_key_hint?: string | null
+          brevo_key_set_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      newsletter_campaigns: {
+        // Admins seulement (RLS). Envoi par l'Edge Function newsletter-send ; aucune adresse stockée
+        Row: {
+          id: string
+          title: string
+          period_label: string
+          subject: string
+          preheader: string
+          blocks: Json
+          html: string | null
+          status: "draft" | "scheduled" | "sending" | "sent" | "failed"
+          scheduled_at: string | null
+          sent_at: string | null
+          provider: string | null
+          recipients_count: number | null
+          open_rate: number | null
+          click_rate: number | null
+          brevo_campaign_id: number | null
+          last_error: string | null
+          created_by: string | null
+          updated_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          title: string
+          period_label?: string
+          subject?: string
+          preheader?: string
+          blocks?: Json
+          html?: string | null
+          status?: "draft" | "scheduled" | "sending" | "sent" | "failed"
+          scheduled_at?: string | null
+          sent_at?: string | null
+          provider?: string | null
+          recipients_count?: number | null
+          open_rate?: number | null
+          click_rate?: number | null
+          brevo_campaign_id?: number | null
+          last_error?: string | null
+          created_by?: string | null
+          updated_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          title?: string
+          period_label?: string
+          subject?: string
+          preheader?: string
+          blocks?: Json
+          html?: string | null
+          status?: "draft" | "scheduled" | "sending" | "sent" | "failed"
+          scheduled_at?: string | null
+          sent_at?: string | null
+          provider?: string | null
+          recipients_count?: number | null
+          open_rate?: number | null
+          click_rate?: number | null
+          brevo_campaign_id?: number | null
+          last_error?: string | null
+          created_by?: string | null
+          updated_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       security_audit_runs: {
         // Écrite seulement par public.security_audit_run() (Edge Function security-audit)
         Row: {
@@ -748,7 +874,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      // Admins seulement : enregistre (ou, vide, supprime) la clé Brevo dans le Vault
+      newsletter_set_brevo_key: {
+        Args: { p_key: string }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

@@ -36,6 +36,8 @@ const AdminNavigation = lazy(() => import("./pages/admin/Navigation"));
 const AdminMonsieurOurs = lazy(() => import("./pages/admin/MonsieurOurs"));
 const AdminHistory = lazy(() => import("./pages/admin/History"));
 const AdminTeam = lazy(() => import("./pages/admin/Team"));
+const AdminNewsletter = lazy(() => import("./pages/admin/Newsletter"));
+const AdminNewsletterEdit = lazy(() => import("./pages/admin/NewsletterEdit"));
 const ArticleDetail = lazy(() => import("./pages/ArticleDetail"));
 const EventDetail = lazy(() => import("./pages/EventDetail"));
 const Articles = lazy(() => import("./pages/Articles"));
@@ -238,6 +240,8 @@ const App = () => {
                     <Route path="/admin/monsieur-ours" element={<AdminMonsieurOurs />} />
                     <Route path="/admin/history" element={<AdminHistory />} />
                     <Route path="/admin/team" element={<AdminTeam />} />
+                    <Route path="/admin/newsletter" element={<AdminNewsletter />} />
+                    <Route path="/admin/newsletter/:id" element={<AdminNewsletterEdit />} />
                   </Route>
                 </Route>
 
