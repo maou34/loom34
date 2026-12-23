@@ -4,8 +4,7 @@ import { cn } from '@/lib/utils';
 import { dateBlockParts, formatShortDateTime } from '@/lib/eventDates';
 import { getEventCta } from '@/lib/eventCta';
 import EventChips from '@/components/site/EventChips';
-import { Chip } from '@/components/site/EventChips';
-import { getEventBadge, getEventChips } from '@/lib/eventChips';
+import { getEventChips } from '@/lib/eventChips';
 import { btnDisabled, btnPrimary, btnSecondary, card } from '@/components/site/styles';
 
 /**
@@ -17,9 +16,8 @@ export default function AgendaEventCard({ event, past = false }: { event: Tables
   const detailsUrl = `/events/${event.slug}`;
   const cta = past ? null : getEventCta(event);
   const showCta = cta && !(cta.kind === 'link' && cta.to === detailsUrl);
-  // Badge d'état sur l'image (le même que sur la fiche) ; sous le titre, seulement les pastilles qu'il ne dit pas déjà
-  const badge = getEventBadge(event, { past });
-  const chips = getEventChips(event, { past }).filter((c) => c.label !== badge?.label);
+  // Sous le lieu : le badge d'état de la fiche (Entrée libre, Sur réservation…) + « Tarif adhérent »
+  const chips = getEventChips(event, { past });
   const { weekday, day } = dateBlockParts(event.date);
   const place = [event.time, event.location].filter(Boolean).join(' · ');
 
@@ -46,7 +44,6 @@ export default function AgendaEventCard({ event, past = false }: { event: Tables
       {/* Desktop : l'image remplit la hauteur de la carte sans l'imposer (affiches carrées ou portrait) */}
       <div className="relative h-[180px] w-full flex-none bg-loom-surface-2 md:h-auto md:min-h-[150px] md:w-[220px]">
         <img src={event.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
-        {badge && <Chip chip={badge} className="absolute left-3 top-3 px-3 py-1 text-[13px] shadow-md" />}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-3 p-4 md:flex-row md:items-center md:gap-[18px] md:px-[22px] md:py-[18px]">
         {/* Bloc date (desktop) */}
@@ -68,7 +65,7 @@ export default function AgendaEventCard({ event, past = false }: { event: Tables
             <span className="hidden md:inline">{place}</span>
             <span className="line-clamp-2 md:hidden">{event.location}</span>
           </span>
-          <EventChips chips={chips} className={cn('mt-1', 'hidden md:flex')} />
+          <EventChips chips={chips} className="mt-1" />
         </div>
 
         {/* Boutons : au-dessus du lien étiré */}

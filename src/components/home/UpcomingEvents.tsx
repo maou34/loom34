@@ -4,6 +4,8 @@ import { cn } from '@/lib/utils';
 import { formatShortDateTime } from '@/lib/eventDates';
 import { getEventCta } from '@/lib/eventCta';
 import SectionHeader from '@/components/site/SectionHeader';
+import EventChips from '@/components/site/EventChips';
+import { getEventChips } from '@/lib/eventChips';
 import { commonTime, meetupWhen, meetupWhenShort, useRegularMeetups, type RegularMeetup } from '@/lib/regularMeetups';
 import { btnDisabled, btnPrimary, btnSecondary, card, container, pageFocus, strongLink } from '@/components/site/styles';
 
@@ -88,6 +90,7 @@ function EventTile({ event }: { event: Tables<'events'> }) {
           </Link>
         </h3>
         <span className="text-sm text-loom-text-muted line-clamp-2">{event.location}</span>
+        <EventChips chips={getEventChips(event)} className="mt-0.5" />
         <div className="relative z-10 mt-auto hidden gap-2 pt-2.5 lg:flex">
           {cta.kind === 'disabled' ? (
             <span className={cn(btnDisabled, 'h-11 flex-1 text-[15px]')}>{cta.label}</span>
