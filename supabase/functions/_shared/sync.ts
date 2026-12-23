@@ -5,9 +5,14 @@
 //   - Import automatique : toute billetterie HelloAsso (formType Event) à venir
 //     et pas encore liée crée un événement sur le site — seulement si elle a été
 //     créée après HELLOASSO_IMPORT_CREATED_AFTER quand ce secret est défini.
-//   - HelloAsso fait foi : titre, date, heure, lieu, description (et l'image si
-//     HelloAsso en a une) sont recopiés à chaque synchro ; une modification de
-//     ces champs dans l'admin du site sera écrasée.
+//   - HelloAsso fait foi : titre, date, heure, lieu (et l'image si HelloAsso en
+//     a une) sont recopiés à chaque synchro ; une modification de ces champs
+//     dans l'admin du site sera écrasée.
+//   - Description : importée de HelloAsso à la création de l'événement, puis
+//     c'est la saisie de l'admin qui l'emporte (décision de Florent, 23/12/2026 :
+//     l'API ne donne que la description courte de la billetterie, pas la
+//     présentation de la page). La synchro ne la remplit ensuite que si elle est
+//     encore vide ou égale au titre (texte provisoire de l'import).
 //   - Publication : selon HELLOASSO_PUBLISH_MODE
 //       "follow" → publié sur le site quand la billetterie est publique chez
 //                  HelloAsso, dépublié sinon ;
@@ -92,12 +97,14 @@ export interface TicketedEvent {
   helloasso_sale_start_date: string | null;
   helloasso_auto_published_at: string | null;
   location: string | null;
+  title: string | null;
+  description: string | null;
   latitude: number | null;
   longitude: number | null;
 }
 
 export const TICKETED_EVENT_COLUMNS =
-  "id, slug, helloasso_form_slug, helloasso_form_type, helloasso_sale_start_date, helloasso_auto_published_at, location, latitude, longitude";
+  "id, slug, helloasso_form_slug, helloasso_form_type, helloasso_sale_start_date, helloasso_auto_published_at, location, title, description, latitude, longitude";
 
 // --- Conversion du contenu HelloAsso vers les colonnes de events ----------------
 
@@ -142,7 +149,11 @@ function formatPlace(place: PublicForm["place"]): string | null {
   return [place.name, street].filter(Boolean).join(" - ") || null;
 }
 
-/** Champs de events recopiés depuis HelloAsso (HelloAsso fait foi). Les champs inconnus ne sont pas touchés. */
+/**
+ * Champs de events recopiés depuis HelloAsso (HelloAsso fait foi). Les champs
+ * inconnus ne sont pas touchés. La description n'est utilisée telle quelle qu'à
+ * l'import : pour un événement déjà lié, voir descriptionForSync().
+ */
 function contentFromForm(form: PublicForm): Record<string, unknown> {
   const fields: Record<string, unknown> = { title: form.title };
   const description = form.description ? htmlToMarkdown(form.description) : "";
@@ -187,6 +198,19 @@ function autoPublishFields(form: PublicForm, event: TicketedEvent): Record<strin
 
 // --- Synchro d'un événement déjà lié ------------------------------------------
 
+/**
+ * Description d'un événement déjà lié : celle saisie dans l'admin l'emporte. On
+ * ne reprend celle de HelloAsso que si le site n'a encore rien de mieux — vide,
+ * ou égale au titre (texte provisoire mis par l'import quand la billetterie
+ * n'avait pas de description).
+ */
+function descriptionForSync(event: TicketedEvent, fromHelloAsso: string | undefined): Record<string, unknown> {
+  if (!fromHelloAsso) return {};
+  const current = (event.description ?? "").trim();
+  const placeholder = !current || current === (event.title ?? "").trim();
+  return placeholder && current !== fromHelloAsso ? { description: fromHelloAsso } : {};
+}
+
 export type SyncResult =
   | {
     slug: string;
@@ -207,13 +231,15 @@ export async function syncEvent(supabase: SupabaseClient, event: TicketedEvent):
     const sold = await countSoldTickets(supabase, event.helloasso_form_type, event.helloasso_form_slug);
     const stats = await getFormStats(supabase, event.helloasso_form_type, event.helloasso_form_slug);
     const publish = autoPublishFields(form, event);
-    const content = contentFromForm(form);
+    const { description: helloassoDescription, ...content } = contentFromForm(form);
     const coordinates = await coordinatesForPlace(form, content.location as string | undefined, event);
+    const description = descriptionForSync(event, helloassoDescription as string | undefined);
 
     const { error } = await supabase
       .from("events")
       .update({
         ...content,
+        ...description,
         ...coordinates,
         ...publish,
         helloasso_sale_start_date: toTimestamp(form.saleStartDate),

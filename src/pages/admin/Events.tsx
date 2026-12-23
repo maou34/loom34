@@ -847,10 +847,10 @@ export default function AdminEvents() {
                 </p>
                 {eventForm.helloasso_form_slug && (
                   <p className="text-xs text-orange-700 bg-orange-50 border border-orange-200 rounded-md px-2 py-1.5">
-                    HelloAsso fait foi : titre, date, heure, lieu, description et image sont recopiés
-                    depuis la billetterie à chaque synchro (et, en production, la publication suit
-                    l'état HelloAsso). Modifie-les sur HelloAsso, pas ici, sinon tes changements
-                    seront écrasés. La jauge et le tarif réduit restent à régler ici.
+                    HelloAsso fait foi : titre, date, heure, lieu et image sont recopiés depuis la
+                    billetterie à chaque synchro. Modifie-les sur HelloAsso, pas ici, sinon tes
+                    changements seront écrasés. La description, elle, est reprise de HelloAsso à
+                    l'import puis se modifie ici. La jauge et le tarif réduit restent à régler ici.
                   </p>
                 )}
               </div>
