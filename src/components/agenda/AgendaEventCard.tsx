@@ -16,8 +16,9 @@ export default function AgendaEventCard({ event, past = false }: { event: Tables
   const detailsUrl = `/events/${event.slug}`;
   const cta = past ? null : getEventCta(event);
   const showCta = cta && !(cta.kind === 'link' && cta.to === detailsUrl);
-  // Sous le lieu : le badge d'état de la fiche (Entrée libre, Sur réservation…) + « Tarif adhérent »
-  const chips = getEventChips(event, { past });
+  // Sous le lieu : le badge d'état de la fiche (Entrée libre, Sur réservation…) + « Tarif adhérent ».
+  // Complet / Inscriptions closes : déjà dit par le bouton grisé, pas de pastille en double.
+  const chips = getEventChips(event, { past }).filter((c) => !(cta?.kind === 'disabled' && c.label === cta.label));
   const { weekday, day } = dateBlockParts(event.date);
   const place = [event.time, event.location].filter(Boolean).join(' · ');
 

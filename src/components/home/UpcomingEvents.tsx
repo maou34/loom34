@@ -90,7 +90,11 @@ function EventTile({ event }: { event: Tables<'events'> }) {
           </Link>
         </h3>
         <span className="text-sm text-loom-text-muted line-clamp-2">{event.location}</span>
-        <EventChips chips={getEventChips(event)} className="mt-0.5" />
+        {/* Complet / Inscriptions closes : le bouton grisé le dit déjà sur grand écran ; en mobile (pas de bouton), la pastille reste */}
+        <EventChips
+          chips={getEventChips(event).map((c) => (cta.kind === 'disabled' && c.label === cta.label ? { ...c, className: 'lg:hidden' } : c))}
+          className="mt-0.5"
+        />
         <div className="relative z-10 mt-auto hidden gap-2 pt-2.5 lg:flex">
           {cta.kind === 'disabled' ? (
             <span className={cn(btnDisabled, 'h-11 flex-1 text-[15px]')}>{cta.label}</span>

@@ -4,7 +4,7 @@ import { closedLabel, getTicketAvailability, hasTicketing, isBookable } from '@/
 type ChipEvent = Pick<Tables<'events'>, 'title' | 'registration_url' | 'ticket_member_discount' | 'admission'> &
   Parameters<typeof getTicketAvailability>[0];
 
-export type EventChip = { label: string; tone: 'default' | 'hot' | 'muted' | 'free' | 'member' };
+export type EventChip = { label: string; tone: 'default' | 'hot' | 'muted' | 'free' | 'member'; className?: string };
 
 /** Accès d'un événement sans billetterie HelloAsso, choisi dans l'admin (src/db/events_admission.sql). */
 export type Admission = 'free' | 'booking';

@@ -22,7 +22,7 @@ export default function EventChips({ chips, className }: { chips: EventChip[]; c
   return (
     <span className={cn('flex flex-wrap gap-1.5', className)}>
       {chips.map((chip) => (
-        <Chip key={chip.label} chip={chip} />
+        <Chip key={chip.label} chip={chip} className={chip.className} />
       ))}
     </span>
   );
