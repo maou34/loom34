@@ -11,6 +11,7 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import EventDateBlock from '@/components/site/EventDateBlock';
 import TicketInfo from '@/components/event/TicketInfo';
+import TicketDetails from '@/components/event/TicketDetails';
 import OsmMap from '@/components/event/OsmMap';
 import { useEventAlbums } from '@/lib/albums';
 import { Chip } from '@/components/site/EventChips';
@@ -336,6 +337,9 @@ const EventDetail = () => {
                   </div>
                 </div>
               )}
+
+              {/* Ce que comprend le billet : description des tarifs HelloAsso (menu…) */}
+              {isTicketed && <TicketDetails ticketing={event} />}
 
               {/* Mobile : infos pratiques, inscription, agenda / partage */}
               <div className="flex flex-col gap-4 lg:hidden">

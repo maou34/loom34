@@ -20,6 +20,8 @@ export type TicketAvailability = 'available' | 'almost_full' | 'sold_out' | 'clo
 export interface TicketPrice {
   label: string;
   price_cents: number;
+  /** Ce que comprend le tarif (texte brut HelloAsso, retours à la ligne conservés) */
+  description?: string;
 }
 
 /** Seuil « presque complet » : 10 % de la jauge, et jamais moins de 5 places. */
@@ -132,9 +134,10 @@ export const parseTicketPrices = (raw: TicketingInfo['ticket_prices']): TicketPr
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((item) => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return [];
-    const { label, price_cents } = item as Record<string, unknown>;
+    const { label, price_cents, description } = item as Record<string, unknown>;
     if (typeof price_cents !== 'number') return [];
-    return [{ label: typeof label === 'string' ? label : '', price_cents }];
+    const text = typeof description === 'string' ? description.trim() : '';
+    return [{ label: typeof label === 'string' ? label : '', price_cents, ...(text ? { description: text } : {}) }];
   });
 };
 

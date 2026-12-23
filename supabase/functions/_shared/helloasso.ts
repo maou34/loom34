@@ -151,7 +151,8 @@ export interface PublicForm {
     geoLocation?: { latitude?: number | null; longitude?: number | null } | null;
   } | null;
   logo?: { publicUrl?: string | null } | null;
-  tiers?: Array<{ id: number; label: string; price: number; tierType: string }>;
+  /** description : texte brut saisi sous le tarif sur HelloAsso (retours à la ligne seulement, pas de mise en forme) */
+  tiers?: Array<{ id: number; label: string; price: number; tierType: string; description?: string | null }>;
 }
 
 /** Entrée de GET /organizations/{org}/forms (liste : pas de tarifs ni de lieu). */
@@ -168,6 +169,26 @@ export interface FormSummary {
 export interface TicketPrice {
   label: string;
   price_cents: number;
+  /** Ce que comprend le tarif (menu…), absent si HelloAsso n'en a pas */
+  description?: string;
+}
+
+const TIER_DESCRIPTION_MAX = 3000;
+
+/**
+ * Description d'un tarif HelloAsso : texte brut dont seule la mise en page compte
+ * (retours à la ligne). On retire les espaces en début/fin de ligne et les lignes
+ * vides en trop ; le site l'affiche ligne à ligne (TicketDetails).
+ */
+export function cleanTierDescription(raw?: string | null): string {
+  const text = (raw ?? "")
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => line.trim())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return text.length > TIER_DESCRIPTION_MAX ? `${text.slice(0, TIER_DESCRIPTION_MAX - 1).trimEnd()}…` : text;
 }
 
 const formPath = (formType: string, formSlug: string) =>
@@ -222,7 +243,10 @@ export function capacityFromStats(stats: FormStats): number | null {
 export function extractTicketPrices(form: PublicForm): TicketPrice[] {
   return (form.tiers ?? [])
     .filter((tier) => tier.tierType === "Registration")
-    .map((tier) => ({ label: tier.label, price_cents: tier.price }));
+    .map((tier) => {
+      const description = cleanTierDescription(tier.description);
+      return { label: tier.label, price_cents: tier.price, ...(description ? { description } : {}) };
+    });
 }
 
 const ITEMS_PAGE_SIZE = 100;
