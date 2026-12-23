@@ -4,11 +4,12 @@ import AdminLayout from "@/components/admin/AdminLayout";
 import { db } from "@/db/client";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Plus, Edit, Trash2, Eye, FileText, Search, MoreHorizontal, CheckCircle2, XCircle, Copy, Image as ImageIcon } from "lucide-react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Plus, FileText, Search, Image as ImageIcon } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router";
 import { getImageUrl } from "@/config";
 import { toast } from "sonner";
 import PublishToggle from "@/components/admin/PublishToggle";
+import RowActions from "@/components/admin/RowActions";
 import { ClearFiltersButton, FilterSelect } from "@/components/admin/ListFilters";
 import { ALL, useUrlFilters } from "@/lib/urlFilters";
 import { 
@@ -19,13 +20,6 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import CategoriesDialog from "@/components/admin/CategoriesDialog";
 import { useArticleCategories } from "@/lib/articles";
 import { Star, Tags } from "lucide-react";
@@ -300,37 +294,7 @@ export default function AdminArticles() {
                   </span>
                   <span className="hidden w-24 flex-none text-sm text-loom-text-muted sm:block">{formatDate(article.date)}</span>
                   <PublishToggle id={article.id} title={article.title} published={article.published} disabled={togglingId === article.id} onToggle={() => togglePublished(article)} />
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" className="h-11 w-11 flex-none p-0" aria-label={`Actions pour « ${article.title} » : modifier, dupliquer, voir sur le site, supprimer`}>
-                        <MoreHorizontal className="h-5 w-5" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => editArticle(article)}>
-                        <Edit className="mr-2 h-4 w-4" /> Modifier
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => duplicateArticle(article)}>
-                        <Copy className="mr-2 h-4 w-4" /> Dupliquer
-                      </DropdownMenuItem>
-                      <DropdownMenuItem asChild>
-                        <Link to={`/articles/${article.slug}`} target="_blank">
-                          <Eye className="mr-2 h-4 w-4" /> Voir sur le site
-                        </Link>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => togglePublished(article)} disabled={togglingId === article.id}>
-                        {article.published ? (
-                          <><XCircle className="mr-2 h-4 w-4" /> Mettre en brouillon</>
-                        ) : (
-                          <><CheckCircle2 className="mr-2 h-4 w-4" /> Publier</>
-                        )}
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem className="text-red-600 focus:text-red-600" onClick={() => confirmDelete(article)}>
-                        <Trash2 className="mr-2 h-4 w-4" /> Supprimer
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  <RowActions title={article.title} viewUrl={`/articles/${article.slug}`} onDuplicate={() => duplicateArticle(article)} onDelete={() => confirmDelete(article)} />
                 </li>
               ))}
             </ul>

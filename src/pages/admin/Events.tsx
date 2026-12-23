@@ -4,13 +4,14 @@ import AdminLayout from "@/components/admin/AdminLayout";
 import { db } from "@/db/client";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Plus, Edit, Trash2, Eye, CalendarDays, Search, MapPin, CheckCircle2, XCircle, MoreHorizontal, Copy, Ticket, Repeat } from "lucide-react";
+import { Plus, CalendarDays, Search, MapPin, Ticket, Repeat } from "lucide-react";
 import RegularMeetupsDialog from "@/components/admin/RegularMeetupsDialog";
 import PublishToggle from "@/components/admin/PublishToggle";
+import RowActions from "@/components/admin/RowActions";
 import { ClearFiltersButton, FilterSelect } from "@/components/admin/ListFilters";
 import { ALL, useUrlFilters } from "@/lib/urlFilters";
 import { eventAdmission } from "@/lib/eventChips";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { 
   Dialog, 
@@ -25,13 +26,6 @@ import { eventCity, sortCities } from "@/lib/eventPlace";
 import { geocodeAddress } from "@/lib/geocode";
 import { dateBlockParts, eventDay, formatCountdown, todayISO } from "@/lib/eventDates";
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 
 type ListTab = "upcoming" | "past" | "drafts";
 const LIST_TABS: { id: ListTab; label: string }[] = [
@@ -396,37 +390,7 @@ export default function AdminEvents() {
                           <span className="hidden w-16 flex-none text-right text-xs text-loom-text-muted md:block">{countdown.replace(" jours", " j")}</span>
                         )}
                         <PublishToggle id={event.id} title={event.title} published={event.published} disabled={togglingId === event.id} onToggle={() => togglePublished(event)} />
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-11 w-11 flex-none p-0" aria-label={`Actions pour « ${event.title} » : modifier, dupliquer, voir sur le site, supprimer`}>
-                              <MoreHorizontal className="h-5 w-5" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => editEvent(event)}>
-                              <Edit className="mr-2 h-4 w-4" /> Modifier
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => duplicateEvent(event)}>
-                              <Copy className="mr-2 h-4 w-4" /> Dupliquer
-                            </DropdownMenuItem>
-                            <DropdownMenuItem asChild>
-                              <Link to={`/events/${event.slug}`} target="_blank">
-                                <Eye className="mr-2 h-4 w-4" /> Voir sur le site
-                              </Link>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => togglePublished(event)} disabled={togglingId === event.id}>
-                              {event.published ? (
-                                <><XCircle className="mr-2 h-4 w-4" /> Mettre en brouillon</>
-                              ) : (
-                                <><CheckCircle2 className="mr-2 h-4 w-4" /> Publier</>
-                              )}
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem className="text-red-600 focus:text-red-600" onClick={() => confirmDelete(event)}>
-                              <Trash2 className="mr-2 h-4 w-4" /> Supprimer
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        <RowActions title={event.title} viewUrl={`/events/${event.slug}`} onDuplicate={() => duplicateEvent(event)} onDelete={() => confirmDelete(event)} />
                       </li>
                     );
                   })}
@@ -434,7 +398,7 @@ export default function AdminEvents() {
               </section>
             ))}
             <p className="text-xs text-loom-text-muted">
-              Cliquer sur un événement ouvre l'édition. L'interrupteur publie ou repasse en brouillon d'un clic. Le menu ⋯ propose Dupliquer (pratique pour les événements qui reviennent), Voir sur le site et Supprimer.
+              Cliquer sur un événement ouvre l'édition. L'interrupteur publie ou repasse en brouillon d'un clic. Les icônes à droite : Dupliquer (pratique pour les événements qui reviennent), Voir sur le site, Supprimer.
             </p>
           </div>
         )}
