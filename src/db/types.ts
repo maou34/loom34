@@ -644,6 +644,11 @@ export type Database = {
           /** Navigation : afficher les boutons Boutique / Adhérer du menu */
           show_shop_link: boolean
           show_membership_link: boolean
+          /** Adhésions HelloAsso payées depuis moins d'un an (sync-events), src/db/home_stats.sql */
+          members_count: number | null
+          members_synced_at: string | null
+          /** Saisi dans l'admin Page d'accueil */
+          events_per_year: number | null
         }
         Insert: {
           id?: number
@@ -665,6 +670,9 @@ export type Database = {
           featured_article_id?: string | null
           show_shop_link?: boolean
           show_membership_link?: boolean
+          members_count?: number | null
+          members_synced_at?: string | null
+          events_per_year?: number | null
         }
         Update: {
           id?: number
@@ -686,6 +694,9 @@ export type Database = {
           featured_article_id?: string | null
           show_shop_link?: boolean
           show_membership_link?: boolean
+          members_count?: number | null
+          members_synced_at?: string | null
+          events_per_year?: number | null
         }
         Relationships: []
       }

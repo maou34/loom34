@@ -29,6 +29,7 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
   capacityFromStats,
+  countActiveMemberships,
   countSoldTickets,
   extractTicketPrices,
   getFormStats,
@@ -340,4 +341,38 @@ export async function importNewForms(supabase: SupabaseClient): Promise<ImportRe
     }
   }
   return results;
+}
+
+// --- Nombre d'adhérents (accueil du site) ------------------------------------------
+
+const MEMBERS_REFRESH_MS = 60 * 60 * 1000;
+
+export type MembersResult = { ok: true; count: number } | { ok: true; skipped: string } | { ok: false; error: string };
+
+/**
+ * Compte les adhésions HelloAsso payées depuis moins d'un an et l'écrit dans
+ * site_settings.members_count (src/db/home_stats.sql). Au plus une fois par heure
+ * (le cron passe toutes les 15 min). Sans les colonnes (SQL pas encore appliqué),
+ * ne fait rien. Ne doit jamais faire échouer la synchro des événements.
+ */
+export async function syncMembersCount(supabase: SupabaseClient): Promise<MembersResult> {
+  try {
+    const { data: settings, error } = await supabase.from("site_settings").select("members_synced_at").eq("id", 1).maybeSingle();
+    if (error) return { ok: true, skipped: `colonnes absentes ? ${error.message}` };
+    const last = settings?.members_synced_at ? Date.parse(settings.members_synced_at) : 0;
+    if (Date.now() - last < MEMBERS_REFRESH_MS) return { ok: true, skipped: "compté il y a moins d'une heure" };
+
+    const since = new Date();
+    since.setFullYear(since.getFullYear() - 1);
+    const count = await countActiveMemberships(supabase, since);
+    const { error: updateError } = await supabase
+      .from("site_settings")
+      .update({ members_count: count, members_synced_at: new Date().toISOString() })
+      .eq("id", 1);
+    if (updateError) throw new Error(`Mise à jour : ${updateError.message}`);
+    return { ok: true, count };
+  } catch (e) {
+    console.error("adhérents :", (e as Error).message);
+    return { ok: false, error: (e as Error).message };
+  }
 }

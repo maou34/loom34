@@ -25,8 +25,15 @@ function eventSlugFromLink(link?: string | null): string | null {
 }
 
 const Index = () => {
-  const seoDescription =
-    "Rejoignez LOOM, l'association Bear fondée en 2017 à Montpellier. Plus de 150 membres, 50+ événements par an. Découvrez notre communauté dynamique et nos activités.";
+  const today = todayISO();
+  const { data: siteSettings, isLoading: isLoadingSettings } = useSiteSettings();
+  // Chiffres de l'accueil : adhérents comptés sur HelloAsso (sync-events), événements par an saisis dans l'admin
+  const membersCount = siteSettings?.members_count || null;
+  const eventsPerYear = siteSettings?.events_per_year || null;
+  const seoDescription = `Rejoignez LOOM, l'association Bear fondée en 2017 à Montpellier. ${
+    membersCount ? `${membersCount} adhérents` : 'Plus de 150 membres'
+  }, ${eventsPerYear ?? 50}+ événements par an. Découvrez notre communauté dynamique et nos activités.`;
+  const { membershipUrl } = useExternalLinks();
 
   useSEO({
     title: 'LOOM - Les Ours Occitanie Montpellier | Communauté Bear de Montpellier',
@@ -35,9 +42,6 @@ const Index = () => {
     type: 'website',
   });
 
-  const today = todayISO();
-  const { data: siteSettings, isLoading: isLoadingSettings } = useSiteSettings();
-  const { membershipUrl } = useExternalLinks();
 
   const { data: upcomingEvents = [], isLoading: isLoadingEvents } = useQuery({
     queryKey: ['home', 'upcomingEvents', today],
@@ -143,13 +147,13 @@ const Index = () => {
       <Navbar />
 
       <main className="flex-1">
-        <HomeHero featured={featured} featuredLoading={featuredLoading} membershipUrl={membershipUrl} partnersCount={partnersCount} />
+        <HomeHero featured={featured} featuredLoading={featuredLoading} membershipUrl={membershipUrl} partnersCount={partnersCount} membersCount={membersCount} eventsPerYear={eventsPerYear} />
         <BearDivider />
         <LatestNews articles={latestArticles} isLoading={isLoadingArticles} />
         <BearDivider />
         <UpcomingEvents events={eventCards} isLoading={isLoadingEvents} />
         <BearDivider />
-        <JoinBlock membershipUrl={membershipUrl} partnersCount={partnersCount} />
+        <JoinBlock membershipUrl={membershipUrl} partnersCount={partnersCount} membersCount={membersCount} />
         <MonsieurOursBand
           photo={siteSettings?.monsieur_ours_hero_image || FALLBACK_MONSIEUR_OURS_PHOTO}
           year={currentMonsieurOurs?.year ?? null}

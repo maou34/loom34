@@ -29,12 +29,15 @@ type FormState = {
   image: string;
   imageWidth: number | null;
   imageHeight: number | null;
+  /** « N+ événements par an » de l'accueil ; vide = « 50+ » */
+  eventsPerYear: string;
 };
 
 /**
  * Admin « Page d'accueil » (maquette admin/PageAccueil) : l'élément mis en avant
  * à droite du hero. Événement / article : choisis par id, le lien suit l'élément
- * s'il est renommé ; lien externe : visuel + adresse.
+ * s'il est renommé ; lien externe : visuel + adresse. Plus les chiffres sous le
+ * titre : adhérents (comptés sur HelloAsso, lecture seule), événements par an.
  */
 export default function AdminHomeSettings() {
   const queryClient = useQueryClient();
@@ -75,6 +78,7 @@ export default function AdminHomeSettings() {
       image: settings.hero_image ?? "",
       imageWidth: settings.hero_image_width ?? null,
       imageHeight: settings.hero_image_height ?? null,
+      eventsPerYear: settings.events_per_year?.toString() ?? "",
     };
   }, [settings]);
 
@@ -91,6 +95,10 @@ export default function AdminHomeSettings() {
     if (form.kind === "url" && (!/^https?:\/\//i.test(form.link) || !form.image)) {
       return toast.error("Pour un lien externe, indiquez une adresse (https://…) et une image");
     }
+    const eventsPerYear = form.eventsPerYear.trim() ? Number(form.eventsPerYear) : null;
+    if (eventsPerYear !== null && (!Number.isInteger(eventsPerYear) || eventsPerYear < 1)) {
+      return toast.error("Événements par an : un nombre entier, ou laisser vide");
+    }
     setSaving(true);
     const { error } = await db
       .from("site_settings")
@@ -102,6 +110,7 @@ export default function AdminHomeSettings() {
         hero_image: form.kind === "url" ? form.image : null,
         hero_image_width: form.kind === "url" ? form.imageWidth : null,
         hero_image_height: form.kind === "url" ? form.imageHeight : null,
+        events_per_year: eventsPerYear,
       })
       .eq("id", 1);
     setSaving(false);
@@ -230,6 +239,41 @@ export default function AdminHomeSettings() {
               </div>
             </div>
           )}
+
+          {/* Chiffres sous le titre de l'accueil (et dans « Pourquoi adhérer ») */}
+          <section aria-labelledby="h-chiffres" className="flex max-w-xl flex-col gap-3 border-t border-loom-border pt-5">
+            <h2 id="h-chiffres" className="text-base font-bold">
+              Chiffres de l'accueil
+            </h2>
+            <div className="flex flex-col gap-1 rounded-xl border border-loom-border bg-loom-surface-2 p-3 text-sm">
+              <span className="font-semibold">
+                Adhérents : {settings?.members_count ? settings.members_count : "pas encore compté (l'accueil affiche « 150+ »)"}
+              </span>
+              <span className="text-loom-text-muted">
+                Compté automatiquement sur HelloAsso : adhésions payées depuis moins d'un an, tous formulaires d'adhésion confondus. Mis à jour
+                toutes les heures{settings?.members_synced_at ? `, dernier comptage le ${new Date(settings.members_synced_at).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}` : ""}.
+                Les adhésions réglées hors HelloAsso ne sont pas comptées.
+              </span>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="events-per-year">Événements par an</Label>
+              <Input
+                id="events-per-year"
+                type="number"
+                min={1}
+                step={1}
+                inputMode="numeric"
+                className="max-w-[10rem]"
+                value={form.eventsPerYear}
+                onChange={(e) => setForm({ ...form, eventsPerYear: e.target.value })}
+                placeholder="50"
+                aria-describedby="events-per-year-hint"
+              />
+              <p id="events-per-year-hint" className="text-xs text-loom-text-muted">
+                Affiché avec un « + » (ex. 50 → « 50+ événements par an »). Vide : « 50+ ».
+              </p>
+            </div>
+          </section>
 
           {/* Barre d'enregistrement */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-loom-border pt-4">

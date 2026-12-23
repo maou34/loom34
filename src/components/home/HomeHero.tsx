@@ -8,6 +8,10 @@ type HomeHeroProps = {
   featuredLoading: boolean;
   membershipUrl: string;
   partnersCount: number | null;
+  /** Adhésions HelloAsso de moins d'un an (site_settings.members_count), null = ancien texte « 150+ » */
+  membersCount: number | null;
+  /** Saisi dans l'admin Page d'accueil, null = « 50+ » */
+  eventsPerYear: number | null;
 };
 
 const TITLE_LINES: [string, string][] = [
@@ -42,10 +46,12 @@ function LoomTitle() {
   );
 }
 
-export default function HomeHero({ featured, featuredLoading, membershipUrl, partnersCount }: HomeHeroProps) {
+export default function HomeHero({ featured, featuredLoading, membershipUrl, partnersCount, membersCount, eventsPerYear }: HomeHeroProps) {
   const stats = [
-    { value: '150+', label: 'membres actifs', short: 'membres' },
-    { value: '50+', label: 'événements par an', short: 'événements/an' },
+    membersCount
+      ? { value: String(membersCount), label: 'adhérents', short: 'adhérents' }
+      : { value: '150+', label: 'membres actifs', short: 'membres' },
+    { value: eventsPerYear ? `${eventsPerYear}+` : '50+', label: 'événements par an', short: 'événements/an' },
     { value: String(partnersCount ?? 23), label: 'partenaires', short: 'partenaires' },
   ];
 

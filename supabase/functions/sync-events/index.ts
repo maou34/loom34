@@ -9,6 +9,7 @@
 //
 // Corps facultatif : { "slug": "<slug de l'événement>" } pour ne synchroniser
 // qu'un événement, sans import (sinon : import + tous les événements à venir).
+// Met aussi à jour le nombre d'adhérents de l'accueil (syncMembersCount).
 import { requireEnv } from "../_shared/helloasso.ts";
 import {
   type ImportResult,
@@ -17,6 +18,7 @@ import {
   safeEqual,
   serviceClient,
   syncEvent,
+  syncMembersCount,
   syncSinceDate,
   type SyncResult,
   TICKETED_EVENT_COLUMNS,
@@ -58,9 +60,12 @@ Deno.serve(async (req) => {
       results.push(await syncEvent(supabase, event));
     }
 
+    // Nombre d'adhérents de l'accueil (au plus une fois par heure, jamais bloquant)
+    const members = onlySlug ? null : await syncMembersCount(supabase);
+
     const failed = results.filter((r) => !r.ok).length;
     return json(
-      { imported, synced: results.length - failed, failed, results },
+      { imported, synced: results.length - failed, failed, results, members },
       failed && failed === results.length ? 502 : 200,
     );
   } catch (e) {

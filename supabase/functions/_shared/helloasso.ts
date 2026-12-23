@@ -291,3 +291,30 @@ export async function countSoldTickets(supabase: SupabaseClient, formType: strin
   }
   throw new Error(`countSoldTickets(${formSlug}) : pagination anormalement longue`);
 }
+
+/**
+ * Adhérents actuels : adhésions payées (`tierTypes=Membership`, `Processed`)
+ * depuis `since`, tous formulaires d'adhésion de l'association confondus — une
+ * adhésion « année glissante » vaut un an à partir du paiement. Requête au niveau
+ * de l'organisation (`/items?from=`), filtre de date vérifié en sandbox le
+ * 2026-12-23. Seul le nombre est gardé : les items contiennent aussi les noms et
+ * e-mails, jamais lus ni conservés.
+ */
+export async function countActiveMemberships(supabase: SupabaseClient, since: Date): Promise<number> {
+  let total = 0;
+  let continuationToken: string | undefined;
+  for (let page = 0; page < 1000; page++) {
+    const query = new URLSearchParams({ pageSize: String(ITEMS_PAGE_SIZE), tierTypes: "Membership", from: since.toISOString() });
+    query.append("itemStates", "Processed");
+    if (continuationToken) query.set("continuationToken", continuationToken);
+    const res = await helloAssoGet<{ data: unknown[]; pagination?: { continuationToken?: string } }>(
+      supabase,
+      `/organizations/${encodeURIComponent(orgSlug())}/items`,
+      query,
+    );
+    total += res.data.length;
+    continuationToken = res.pagination?.continuationToken;
+    if (res.data.length < ITEMS_PAGE_SIZE || !continuationToken) return total;
+  }
+  throw new Error("countActiveMemberships : pagination anormalement longue");
+}

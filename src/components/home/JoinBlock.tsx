@@ -7,12 +7,21 @@ const joinFocus =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-loom-yellow focus-visible:ring-offset-2 focus-visible:ring-offset-loom-join-bg';
 
 /** « Pourquoi adhérer à LOOM ? » */
-export default function JoinBlock({ membershipUrl, partnersCount }: { membershipUrl: string; partnersCount: number | null }) {
+export default function JoinBlock({
+  membershipUrl,
+  partnersCount,
+  membersCount,
+}: {
+  membershipUrl: string;
+  partnersCount: number | null;
+  /** Adhésions HelloAsso de moins d'un an, null = « 150+ » */
+  membersCount: number | null;
+}) {
   const perks = [
     { big: String(partnersCount ?? 23), text: 'partenaires qui vous font des réductions : bars, saunas, restos…', short: 'partenaires qui vous font des réductions' },
     { big: '−40 %', text: 'jusqu’à 40 % sur la location de véhicule chez FranceCars', short: 'sur la location de véhicule chez FranceCars' },
     { big: 'Tarif réduit', mobileBig: 'Réduit', text: 'sur nos soirées, dîners et sorties', short: 'le tarif de nos soirées et dîners' },
-    { big: '150+', text: 'ours avec qui partager apéros, sorties et Pride', short: 'ours pour partager apéros et sorties' },
+    { big: membersCount ? String(membersCount) : '150+', text: 'ours avec qui partager apéros, sorties et Pride', short: 'ours pour partager apéros et sorties' },
   ];
 
   return (
