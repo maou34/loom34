@@ -11,12 +11,12 @@ import TicketInfo from '@/components/event/TicketInfo';
 import TicketDetails from '@/components/event/TicketDetails';
 import OsmMap from '@/components/event/OsmMap';
 import { Chip } from '@/components/site/EventChips';
-import { getEventBadge } from '@/lib/eventChips';
+import { eventAdmission, getEventBadge } from '@/lib/eventChips';
 import { btnDisabled, btnPrimary, btnSecondary, card, container, pageFocus, strongLink } from '@/components/site/styles';
 import { useExternalLinks } from '@/hooks/useSiteSettings';
 import { cn } from '@/lib/utils';
 import { HELLOASSO_BASE_URL } from '@/config';
-import { daysUntil, eventDay, formatCountdown, formatShortDateTime, isRecurringApero } from '@/lib/eventDates';
+import { daysUntil, eventDay, formatCountdown, formatShortDateTime } from '@/lib/eventDates';
 import { directionsUrl } from '@/lib/eventPlace';
 import { downloadEventIcs } from '@/lib/ics';
 import { shareLink } from '@/lib/share';
@@ -134,7 +134,7 @@ export default function EventPageView({
   const availability = isTicketed ? getTicketAvailability(event) : null;
   const isClosed = isTicketed && !isBookable(availability);
   const canBook = isTicketed && !isClosed && !isPast;
-  const free = isRecurringApero(event.title);
+  const admission = eventAdmission(event);
   const priceSummary = isTicketed ? formatPriceSummary(event.ticket_prices) : null;
   const countdown = formatCountdown(event.date);
   const longDate = eventDay(event.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -397,7 +397,11 @@ export default function EventPageView({
                     </a>
                   ) : (
                     <p className="rounded-xl bg-loom-surface-2 p-3 text-center text-sm text-loom-text-2">
-                      {free ? 'Entrée libre, pas besoin de réserver.' : 'Aucune inscription requise pour cet événement.'}
+                      {admission === 'free'
+                        ? 'Entrée libre, pas besoin de réserver.'
+                        : admission === 'booking'
+                          ? 'Sur réservation : les modalités sont indiquées dans la description.'
+                          : 'Aucune inscription requise pour cet événement.'}
                     </p>
                   ))}
 

@@ -370,6 +370,8 @@ export type Database = {
           helloasso_auto_published_at: string | null
           /** Coordonnées du lieu (géocodage OpenStreetMap), NULL si adresse introuvable */
           latitude: number | null
+          /** 'free' (Entrée libre) | 'booking' (Sur réservation) ; NULL = billetterie HelloAsso ou non réglé (src/db/events_admission.sql) */
+          admission: string | null
           longitude: number | null
         }
         Insert: {
@@ -399,6 +401,7 @@ export type Database = {
           helloasso_sale_end_date?: string | null
           helloasso_auto_published_at?: string | null
           latitude?: number | null
+          admission?: string | null
           longitude?: number | null
         }
         Update: {
@@ -428,6 +431,7 @@ export type Database = {
           helloasso_sale_end_date?: string | null
           helloasso_auto_published_at?: string | null
           latitude?: number | null
+          admission?: string | null
           longitude?: number | null
         }
         Relationships: []

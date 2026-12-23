@@ -13,7 +13,7 @@ import type { FeaturedItem } from '@/components/home/FeaturedCard';
 import useSEO from '@/hooks/useSEO';
 import { useExternalLinks, useSiteSettings } from '@/hooks/useSiteSettings';
 import { SEOHomePage } from '@/components/SEOPage';
-import { isRecurringApero, todayISO } from '@/lib/eventDates';
+import { todayISO } from '@/lib/eventDates';
 import { ARTICLE_LIST_SELECT, type ArticleListItem } from '@/lib/articles';
 
 const FALLBACK_MONSIEUR_OURS_PHOTO = '/gallery/images/Mr-ours-2026_gagnants.jpg';
@@ -116,7 +116,7 @@ const Index = () => {
     },
   });
 
-  const fallbackEvent = upcomingEvents.find((e) => !isRecurringApero(e.title)) ?? upcomingEvents[0] ?? null;
+  const fallbackEvent = upcomingEvents[0] ?? null;
 
   let featured: FeaturedItem | null = null;
   const isVisual = featuredKind === 'url' || (!featuredKind && !!siteSettings?.hero_link && !legacySlug);
@@ -131,7 +131,7 @@ const Index = () => {
     isLoadingSettings || isLoadingEvents || (!!(featuredEventId || legacySlug) && isLoadingLinked) || (!!featuredArticleId && isLoadingArticle);
 
   const eventCards = upcomingEvents
-    .filter((e) => !isRecurringApero(e.title) && e.id !== (featured?.kind === 'event' ? featured.event.id : null))
+    .filter((e) => e.id !== (featured?.kind === 'event' ? featured.event.id : null))
     .slice(0, 3);
 
   const currentMonsieurOurs = monsieurOurs[0] ?? null;

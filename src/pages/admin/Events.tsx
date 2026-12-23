@@ -9,6 +9,7 @@ import RegularMeetupsDialog from "@/components/admin/RegularMeetupsDialog";
 import PublishToggle from "@/components/admin/PublishToggle";
 import { ClearFiltersButton, FilterSelect } from "@/components/admin/ListFilters";
 import { ALL, useUrlFilters } from "@/lib/urlFilters";
+import { eventAdmission } from "@/lib/eventChips";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { 
@@ -22,7 +23,7 @@ import { Input } from "@/components/ui/input";
 import { getCapacity, isSaleEnded } from "@/lib/ticketing";
 import { eventCity, sortCities } from "@/lib/eventPlace";
 import { geocodeAddress } from "@/lib/geocode";
-import { dateBlockParts, eventDay, formatCountdown, isRecurringApero, todayISO } from "@/lib/eventDates";
+import { dateBlockParts, eventDay, formatCountdown, todayISO } from "@/lib/eventDates";
 
 import {
   DropdownMenu,
@@ -44,7 +45,7 @@ const NO_CITY = "aucune";
 const TYPE_OPTIONS = [
   { value: "billetterie", label: "Billetterie HelloAsso" },
   { value: "sans-billetterie", label: "Sans billetterie" },
-  { value: "aperos", label: "Apéros" },
+  { value: "entree-libre", label: "Entrée libre" },
 ];
 
 /** Regroupe des événements déjà triés par mois (« Novembre 2026 »). */
@@ -74,6 +75,7 @@ interface Event {
   description: string;
   image: string;
   registration_url: string | null;
+  admission: string | null;
   helloasso_form_slug: string | null;
   ticket_capacity: number | null;
   helloasso_capacity: number | null;
@@ -162,7 +164,7 @@ export default function AdminEvents() {
     if (filters.annee !== ALL && e.date.slice(0, 4) !== filters.annee) return false;
     if (filters.type === "billetterie" && !e.helloasso_form_slug) return false;
     if (filters.type === "sans-billetterie" && e.helloasso_form_slug) return false;
-    if (filters.type === "aperos" && !isRecurringApero(e.title)) return false;
+    if (filters.type === "entree-libre" && eventAdmission(e) !== "free") return false;
     return true;
   };
 
@@ -201,7 +203,7 @@ export default function AdminEvents() {
       setLoading(true);
       const { data, error } = await db
         .from('events')
-        .select('id, title, location, date, time, published, slug, description, image, registration_url, helloasso_form_slug, ticket_capacity, helloasso_capacity, ticket_member_discount, tickets_sold, tickets_sold_discounted, helloasso_sale_start_date, helloasso_sale_end_date, latitude, longitude')
+        .select('id, title, location, date, time, published, slug, description, image, registration_url, helloasso_form_slug, ticket_capacity, helloasso_capacity, ticket_member_discount, tickets_sold, tickets_sold_discounted, helloasso_sale_start_date, helloasso_sale_end_date, latitude, longitude, admission')
         .order('date', { ascending: false });
 
       if (error) throw error;
@@ -432,7 +434,7 @@ export default function AdminEvents() {
               </section>
             ))}
             <p className="text-xs text-loom-text-muted">
-              Cliquer sur un événement ouvre l'édition. L'interrupteur publie ou repasse en brouillon d'un clic. Le menu ⋯ propose Dupliquer (pratique pour les apéros), Voir sur le site et Supprimer.
+              Cliquer sur un événement ouvre l'édition. L'interrupteur publie ou repasse en brouillon d'un clic. Le menu ⋯ propose Dupliquer (pratique pour les événements qui reviennent), Voir sur le site et Supprimer.
             </p>
           </div>
         )}

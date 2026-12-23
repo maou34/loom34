@@ -74,11 +74,3 @@ export function formatLongDate(iso: string): string {
   return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-/**
- * Apéros mensuels (Apérours au Coxx, Apér'ours à l'Hypnobar) : présentés dans
- * l'encadré « Nos rendez-vous réguliers », pas dans les cartes d'événements.
- * Aucune colonne ne les distingue en base : on se fie au titre.
- */
-export function isRecurringApero(title: string): boolean {
-  return /ap[ée]r\W?\s*ours/i.test(title);
-}

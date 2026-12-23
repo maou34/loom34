@@ -19,9 +19,10 @@ import { slugify } from "@/lib/slug";
 import { errorMessage } from "@/lib/utils";
 import { eventCity } from "@/lib/eventPlace";
 import { geocodeAddress } from "@/lib/geocode";
-import { isRecurringApero, todayISO } from "@/lib/eventDates";
+import { todayISO } from "@/lib/eventDates";
 import { DEFAULT_COVER_IMAGE, isPlaceholderImage } from "@/lib/coverImage";
 import { formatPriceSummary, getCapacity, isSaleEnded, parseRegistrationLink, registrationLinkValue } from "@/lib/ticketing";
+import type { Admission } from "@/lib/eventChips";
 
 /**
  * Création / modification d'un événement en pleine page (/admin/events/nouveau,
@@ -43,6 +44,8 @@ type EventForm = {
   link: string;
   ticket_capacity: string;
   ticket_member_discount: boolean;
+  /** Sans billetterie HelloAsso : « Entrée libre » ou « Sur réservation », obligatoire */
+  admission: "" | Admission;
 };
 
 const EMPTY_FORM: EventForm = {
@@ -57,6 +60,7 @@ const EMPTY_FORM: EventForm = {
   link: "",
   ticket_capacity: "",
   ticket_member_discount: false,
+  admission: "",
 };
 
 /** Ligne fictive pour l'aperçu d'un événement pas encore enregistré. */
@@ -89,7 +93,14 @@ const BLANK_ROW: EventRow = {
   helloasso_auto_published_at: null,
   latitude: null,
   longitude: null,
+  admission: null,
 };
+
+/** Accès d'un événement sans billetterie HelloAsso (badge sur la fiche et les cartes d'agenda). */
+const ADMISSION_OPTIONS: { value: Admission; label: string; hint: string }[] = [
+  { value: "free", label: "Entrée libre", hint: "Badge « Entrée libre » ; la page indique « Entrée libre, pas besoin de réserver »." },
+  { value: "booking", label: "Sur réservation", hint: "Badge « Sur réservation » ; avec un lien ci-dessus, bouton « S'inscrire » vers ce lien." },
+];
 
 const LOCATION_EXAMPLE = "Le Marvelous - 3 rue Saint-Ravy 34000 Montpellier";
 
@@ -105,6 +116,7 @@ const formFromRow = (row: EventRow): EventForm => ({
   link: registrationLinkValue(row),
   ticket_capacity: row.ticket_capacity?.toString() ?? "",
   ticket_member_discount: row.ticket_member_discount,
+  admission: row.admission === "free" || row.admission === "booking" ? row.admission : "",
 });
 
 /** "" → null (pas de jauge) ; entier > 0 → nombre ; sinon undefined (invalide). */
@@ -141,6 +153,7 @@ const FIELD_IDS: Record<keyof EventForm, string> = {
   link: "event-link",
   ticket_capacity: "event-capacity",
   ticket_member_discount: "event-discount",
+  admission: "event-admission",
 };
 
 const describedBy = (key: keyof EventForm, errors: Errors, hint = true) =>
@@ -238,6 +251,7 @@ export default function EventEdit() {
     if (!slugify(form.slug)) e.slug = "L'adresse de la page est obligatoire.";
     if (link.kind === "invalid") e.link = link.reason;
     if (parseCapacity(form.ticket_capacity) === undefined) e.ticket_capacity = "Un nombre entier de places, supérieur à 0.";
+    if (link.kind !== "helloasso" && !form.admission) e.admission = "Choisissez « Entrée libre » ou « Sur réservation ».";
     return e;
   };
 
@@ -277,6 +291,7 @@ export default function EventEdit() {
         ...(link.kind === "helloasso" ? { helloasso_form_type: link.formType } : {}),
         ticket_capacity: parseCapacity(form.ticket_capacity) ?? null,
         ticket_member_discount: link.kind === "helloasso" && form.ticket_member_discount,
+        admission: link.kind === "helloasso" ? null : form.admission || null,
         ...(await coordinates()),
       };
 
@@ -351,6 +366,7 @@ export default function EventEdit() {
     helloasso_form_slug: linkedHelloAsso,
     ticket_capacity: parseCapacity(form.ticket_capacity) ?? null,
     ticket_member_discount: link.kind === "helloasso" && form.ticket_member_discount,
+    admission: link.kind === "helloasso" ? null : form.admission || null,
     ...(syncedForm ? {} : { ticket_prices: null, tickets_sold: null, helloasso_capacity: null, tickets_remaining: null, helloasso_sale_end_date: null }),
     // Lieu modifié : l'ancien plan ne correspond plus
     ...(saved && saved.location !== form.location ? { latitude: null, longitude: null } : {}),
@@ -570,12 +586,43 @@ export default function EventEdit() {
               <span>{link.note ?? "Lien externe : le bouton « S'inscrire » de la page ouvrira ce lien."}</span>
             </p>
           )}
-          {link.kind === "none" && (
-            <p className="text-loom-text-muted">
-              Sans lien, la page indique {isRecurringApero(form.title) ? "« Entrée libre, pas besoin de réserver »" : "« Aucune inscription requise »"}.
-            </p>
-          )}
+          {link.kind === "none" && <p className="text-loom-text-muted">Pas de lien : la page n'aura pas de bouton « S'inscrire ».</p>}
         </div>
+
+        {link.kind !== "helloasso" && (
+          <fieldset className="flex flex-col gap-2" aria-describedby={errors.admission ? `${FIELD_IDS.admission}-error` : undefined}>
+            <legend className="mb-1.5 text-sm font-semibold">
+              Accès<span aria-hidden="true" className="text-loom-accent-text"> *</span>
+            </legend>
+            {ADMISSION_OPTIONS.map((option, i) => (
+              <label
+                key={option.value}
+                className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 ${
+                  form.admission === option.value ? "border-loom-primary-bg bg-loom-highlight-bg" : "border-loom-border hover:bg-loom-surface-2"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="admission"
+                  id={i === 0 ? FIELD_IDS.admission : undefined}
+                  value={option.value}
+                  checked={form.admission === option.value}
+                  onChange={() => set("admission", option.value)}
+                  className="mt-1 h-4 w-4 accent-[hsl(var(--primary))]"
+                />
+                <span className="flex flex-col">
+                  <span className="font-semibold">{option.label}</span>
+                  <span className="text-xs text-loom-text-muted">{option.hint}</span>
+                </span>
+              </label>
+            ))}
+            {errors.admission && (
+              <p id={`${FIELD_IDS.admission}-error`} className="text-sm font-medium text-red-700">
+                {errors.admission}
+              </p>
+            )}
+          </fieldset>
+        )}
 
         {link.kind === "helloasso" && (
           <>
