@@ -22,8 +22,9 @@ map $http_user_agent $loom_share_bot {
 
 ## 2. Les envoyer au serveur d'images (bloc `server` de `lgbt-loom.fr`, en HTTPS)
 
-À placer **avant** `location /`, en reprenant pour `try_files` la même ligne que
-dans `location /` :
+Fichier `/etc/nginx/sites-enabled/loom.conf`, dans le bloc `server` qui écoute en
+443, juste **avant** `location / {` (même `try_files` que lui ; le repli sur
+`/index.html` passe ensuite par `location = /index.html` et ses en-têtes) :
 
 ```nginx
 # Pages d'article et d'événement : les robots de partage reçoivent la page avec
@@ -32,7 +33,7 @@ location ~ ^/(articles|events)/[^/]+/?$ {
     if ($loom_share_bot) {
         proxy_pass http://127.0.0.1:8081/share$uri;
     }
-    try_files $uri /index.html;
+    try_files $uri $uri/ /index.html;
 }
 ```
 
