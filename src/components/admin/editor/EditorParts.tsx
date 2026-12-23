@@ -104,7 +104,8 @@ export function CoverImageField({ id, value, onChange, hint }: { id: string; val
   };
 
   return (
-    <div className="flex flex-col gap-2">
+    // Vignette à gauche sur grand écran (l'image entière n'a pas besoin de toute la largeur), pleine largeur sur mobile
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -113,21 +114,24 @@ export function CoverImageField({ id, value, onChange, hint }: { id: string; val
         onDragLeave={() => setDragOver(false)}
         onDrop={onDrop}
         className={cn(
-          "relative flex aspect-[1200/628] w-full items-center justify-center overflow-hidden rounded-xl border-2 border-dashed bg-loom-surface-2",
+          "relative flex aspect-[1200/628] w-full flex-none items-center justify-center overflow-hidden rounded-xl border-2 border-dashed bg-loom-surface-2 sm:w-64",
           dragOver ? "border-loom-accent-text" : "border-loom-border",
         )}
       >
         {!empty ? (
           <img src={value} alt="Image de couverture actuelle" className="h-full w-full object-contain" />
         ) : (
-          <p className="px-6 text-center text-sm text-loom-text-muted">Glissez une image ici, ou choisissez-la ci-dessous.</p>
+          <p className="flex flex-col items-center gap-1 px-4 text-center text-sm text-loom-text-muted">
+            <ImagePlus aria-hidden="true" className="h-5 w-5" /> Glissez une image ici
+          </p>
         )}
         {uploading && (
-          <div className="absolute inset-0 flex items-center justify-center gap-2 bg-loom-surface/80 font-semibold">
-            <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" /> Envoi de l'image…
+          <div className="absolute inset-0 flex items-center justify-center gap-2 bg-loom-surface/80 text-sm font-semibold">
+            <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" /> Envoi…
           </div>
         )}
       </div>
+      <div className="flex min-w-0 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <input
           ref={inputRef}
@@ -151,6 +155,7 @@ export function CoverImageField({ id, value, onChange, hint }: { id: string; val
         )}
       </div>
       {hint && <p className="text-xs text-loom-text-muted">{hint}</p>}
+      </div>
     </div>
   );
 }
