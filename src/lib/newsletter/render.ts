@@ -259,9 +259,10 @@ function renderPerks(block: Extract<NewsletterBlock, { type: "perks" }>, ctx: Re
   }
   const shown = perksPartners(block, ctx.partners);
   const tile = (p: NlPartner) =>
-    `<td class="nl-logo" width="16%" align="center" valign="middle" style="padding:4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="nl-logo-tile" align="center" valign="middle" height="64" style="height:64px;border-radius:12px;background:#FFFFFF;padding:6px">${
+    `<td class="nl-logo" width="16%" align="center" valign="middle" style="padding:4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="nl-logo-tile" align="center" valign="middle" height="72" style="height:72px;border-radius:12px;background:#FFFFFF;padding:0;overflow:hidden">${
       p.logo
-        ? `<img src="${safeUrl(ctx.imageUrl(p.logo))}" alt="${esc(p.name)}" width="56" class="nl-logo-img" style="display:block;max-width:56px;max-height:52px;width:auto;height:auto;border:0">`
+        ? // Toute la largeur de la carte, sans déformer : max-width 100 % + max-height = hauteur de la carte (width="72" pour Outlook, qui ignore max-*)
+          `<img src="${safeUrl(ctx.imageUrl(p.logo))}" alt="${esc(p.name)}" width="72" class="nl-logo-img" style="display:block;margin:0 auto;width:auto;height:auto;max-width:100%;max-height:72px;border:0;border-radius:12px">`
         : `<span class="nl-logo-name" style="font-family:${FONT};font-size:11px;font-weight:700;line-height:1.2;color:${C.dark}">${esc(p.name)}</span>`
     }</td></tr></table></td>`;
   const logoRows: string[] = [];
@@ -423,8 +424,8 @@ export function renderNewsletter(input: RenderInput, ctx: RenderContext): string
     /* Avantages de la carte : une seule colonne ; logos plus petits (6 par ligne) */
     .nl-col { display: block !important; width: 100% !important; box-sizing: border-box; }
     .nl-logo { padding: 2px !important; }
-    .nl-logo-tile { height: 46px !important; padding: 3px !important; border-radius: 8px !important; }
-    .nl-logo-img { max-width: 38px !important; max-height: 38px !important; }
+    .nl-logo-tile { height: 46px !important; padding: 0 !important; border-radius: 8px !important; }
+    .nl-logo-img { max-width: 100% !important; max-height: 46px !important; border-radius: 8px !important; }
     .nl-logo-name { font-size: 8px !important; }
   }
 </style>
