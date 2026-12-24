@@ -36,6 +36,19 @@ type AuthContextType = {
   refreshProfile: () => Promise<void>;
 };
 
+/** Message affiché quand la connexion échoue, selon la raison donnée par Supabase Auth. */
+function signInErrorMessage(err: AuthError): string {
+  if (err.code === "invalid_credentials") return "E-mail ou mot de passe incorrect.";
+  if (err.status === 429 || err.code?.startsWith("over_")) {
+    return "Trop de tentatives de connexion. Réessayez dans quelques minutes.";
+  }
+  if (err.code === "user_banned") return "Ce compte est désactivé.";
+  if (err.name === "AuthRetryableFetchError") {
+    return "Connexion impossible : le serveur ne répond pas. Vérifiez votre connexion internet.";
+  }
+  return "Échec de la connexion. Veuillez vérifier vos identifiants.";
+}
+
 // Context
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -153,7 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       const authErr = e as AuthError;
       setError(authErr);
-      toast.error("Échec de la connexion. Veuillez vérifier vos identifiants.");
+      toast.error(signInErrorMessage(authErr));
       throw authErr;
     } finally {
       setIsLoading(false);
