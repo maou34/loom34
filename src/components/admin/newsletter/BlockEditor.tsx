@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { getImageUrl } from "@/config";
 import { todayISO } from "@/lib/eventDates";
 import type { NewsletterBlock } from "@/lib/newsletter/blocks";
-import { agendaEvents, type RenderContext } from "@/lib/newsletter/render";
+import { agendaEvents, eventConditions, type RenderContext } from "@/lib/newsletter/render";
 import { meetupWhenShort } from "@/lib/regularMeetups";
 import { shortDate } from "@/lib/newsletter/summary";
 
@@ -120,6 +120,22 @@ export default function BlockEditor({ block, onChange, ctx }: { block: Newslette
                         onChange={(ev) => set({ notes: { ...block.notes, [e.id]: ev.target.value } })}
                         className="mt-2 h-9 bg-loom-surface text-sm"
                       />
+                    )}
+                    {included && (
+                      <label className="mt-2 flex items-start gap-3 text-sm">
+                        <input
+                          type="checkbox"
+                          className={checkbox}
+                          checked={block.conditions.includes(e.id)}
+                          onChange={(ev) =>
+                            set({ conditions: ev.target.checked ? [...block.conditions, e.id] : block.conditions.filter((x) => x !== e.id) })
+                          }
+                        />
+                        <span>
+                          Afficher les conditions sous l'événement
+                          <span className="block text-xs text-loom-text-muted">« {eventConditions(e, block.showCodes)} »</span>
+                        </span>
+                      </label>
                     )}
                   </li>
                 );

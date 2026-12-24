@@ -176,6 +176,14 @@ export function agendaEvents(block: Extract<NewsletterBlock, { type: "agenda" }>
     .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? "").localeCompare(b.time ?? ""));
 }
 
+/**
+ * Conditions affichées sous un événement quand la case est cochée dans l'éditeur :
+ * la phrase sur le code seulement si l'événement en montre un.
+ */
+export function eventConditions(e: NlEvent, showCodes: boolean): string {
+  return `${showCodes && e.code ? "Le code adhérent se saisit au moment du paiement. " : ""}Toute consommation en dehors de la formule se règle directement auprès de l'établissement.`;
+}
+
 function renderAgenda(block: Extract<NewsletterBlock, { type: "agenda" }>, ctx: RenderContext): string {
   const items = agendaEvents(block, ctx.events).filter((e) => !block.excluded.includes(e.id));
   if (items.length === 0) return "";
@@ -190,6 +198,7 @@ function renderAgenda(block: Extract<NewsletterBlock, { type: "agenda" }>, ctx: 
       const meta = [e.time?.trim(), e.location?.trim()].filter(Boolean).join(" · ");
       const metaShort = [e.time?.trim(), shortPlace(e.location)].filter(Boolean).join(" · ");
       const note = block.notes[e.id]?.trim();
+      const conditions = block.conditions.includes(e.id) ? eventConditions(e, block.showCodes) : "";
       const chips = [
         block.showCodes && e.code
           ? `<span style="display:inline-block;margin-top:6px;font-family:${FONT};font-size:12px;font-weight:800;padding:3px 10px;border-radius:8px;border:1.5px dashed ${C.codeBorder};background:${C.codeBg};color:${C.dark};white-space:nowrap">Code : ${esc(e.code)}</span>`
@@ -214,16 +223,13 @@ function renderAgenda(block: Extract<NewsletterBlock, { type: "agenda" }>, ctx: 
           ${meta ? `<span class="nl-desk" style="display:block;font-size:14px;color:${C.muted}">${esc(meta)}</span>` : ""}
           ${metaShort ? `<span class="nl-mob" style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:14px;color:${C.muted}">${esc(metaShort)}</span>` : ""}
           ${chips.trim()}
+          ${conditions ? `<span style="display:block;margin-top:6px;font-size:12px;line-height:1.45;color:${C.muted}">${esc(conditions)}</span>` : ""}
         </td>
         ${book}
       </tr></table></td></tr></table></td></tr>`;
     })
     .join("");
-  const hasCodes = block.showCodes && items.some((e) => e.code);
-  return section(
-    `${eyebrow("Nos rendez-vous")}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows}</table>
-    <p style="margin:4px 4px 0;font-family:${FONT};font-size:13px;line-height:1.5;color:${C.muted}">${hasCodes ? "Le code adhérent se saisit au moment du paiement. " : ""}Toute consommation en dehors de la formule se règle directement auprès de l'établissement.</p>`,
-  );
+  return section(`${eyebrow("Nos rendez-vous")}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows}</table>`);
 }
 
 /** Partenaires dont le logo est affiché : ceux choisis, sinon les 6 premiers ayant un logo. */

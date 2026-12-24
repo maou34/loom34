@@ -19,6 +19,8 @@ export type AgendaBlock = {
   /** Pastille verte facultative par événement : « Entrée libre », « Boisson offerte avec la carte »… */
   notes: Record<string, string>;
   showCodes: boolean;
+  /** Événements sous lesquels afficher les conditions (code au paiement, consommations en plus) */
+  conditions: string[];
 };
 /** « Nos rendez-vous réguliers » : repris de l'admin Événements (site_settings.regular_meetups). */
 export type MeetupsBlock = { id: string; type: "meetups"; title: string };
@@ -87,7 +89,7 @@ export function newBlock(type: BlockType): NewsletterBlock {
     case "featured":
       return { id, type, eventId: null, text: "", showCode: true };
     case "agenda":
-      return { id, type, ...defaultPeriod(), excluded: [], extra: [], notes: {}, showCodes: true };
+      return { id, type, ...defaultPeriod(), excluded: [], extra: [], notes: {}, showCodes: true, conditions: [] };
     case "meetups":
       return { id, type, title: "Nos rendez-vous réguliers" };
     case "perks":
@@ -149,7 +151,8 @@ export function parseBlocks(raw: unknown): NewsletterBlock[] {
     )
     .map((b) => {
       // Champs ajoutés après coup : valeurs par défaut pour les brouillons plus anciens
-      if (b.type === "agenda") return { ...b, extra: Array.isArray(b.extra) ? b.extra : [] };
+      if (b.type === "agenda")
+        return { ...b, extra: Array.isArray(b.extra) ? b.extra : [], conditions: Array.isArray(b.conditions) ? b.conditions : [] };
       if (b.type === "perks")
         return {
           ...b,
