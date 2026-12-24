@@ -26,9 +26,12 @@ export type NlEvent = {
   location: string | null;
   image: string | null;
   description: string | null;
-  /** Lien « Réserver » : formulaire HelloAsso, sinon la page de l'événement */
+  /** Lien « Réserver » : formulaire HelloAsso, sinon lien d'inscription, sinon la page de l'événement */
   bookingUrl: string;
-  hasTicketing: boolean;
+  /** Page de l'événement sur le site */
+  pageUrl: string;
+  /** Inscription possible : billetterie HelloAsso ou lien d'inscription externe */
+  bookable: boolean;
   /** Code adhérent (table privée event_member_codes) */
   code: string | null;
 };
@@ -133,8 +136,10 @@ const codeBox = (code: string) =>
 function renderFeatured(block: Extract<NewsletterBlock, { type: "featured" }>, ctx: RenderContext): string {
   const ev = ctx.events.find((e) => e.id === block.eventId);
   if (!ev) return "";
+  // Sans inscription (ni HelloAsso, ni lien, ni code à utiliser) : « Voir l'événement » vers sa page
+  const cta = ev.bookable || (block.showCode && ev.code) ? { label: "Je réserve ma place", url: ev.bookingUrl } : { label: "Voir l'événement", url: ev.pageUrl };
   const img = ev.image
-    ? `<tr><td style="padding:0"><a href="${safeUrl(ev.bookingUrl)}"><img src="${safeUrl(ctx.imageUrl(ev.image))}" alt="${esc(`Affiche : ${ev.title}`)}" width="536" style="display:block;width:100%;max-width:536px;height:auto;border:0"></a></td></tr>`
+    ? `<tr><td style="padding:0"><a href="${safeUrl(cta.url)}"><img src="${safeUrl(ctx.imageUrl(ev.image))}" alt="${esc(`Affiche : ${ev.title}`)}" width="536" style="display:block;width:100%;max-width:536px;height:auto;border:0"></a></td></tr>`
     : "";
   const text = block.text.trim() ? richText(block.text, C.ink2, 15) : `<p style="margin:0 0 10px;font-family:${FONT};font-size:15px;line-height:1.55;color:${C.ink2}">${esc(plainExcerpt(ev.description))}</p>`;
   const code = block.showCode && ev.code ? `<td style="padding-left:12px" valign="middle">${codeBox(ev.code)}</td>` : "";
@@ -147,7 +152,7 @@ function renderFeatured(block: Extract<NewsletterBlock, { type: "featured" }>, c
         <p style="margin:0 0 10px;font-family:${FONT};font-size:26px;line-height:1.15;font-weight:800;color:${C.ink}">${esc(ev.title)}</p>
         ${text}
         ${ev.location ? `<p style="margin:0 0 14px;font-family:${FONT};font-size:15px;color:${C.muted}">📍 ${esc(ev.location)}</p>` : ""}
-        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td valign="middle">${button("Je réserve ma place", ev.bookingUrl)}</td>${code}</tr></table>
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td valign="middle">${button(cta.label, cta.url)}</td>${code}</tr></table>
       </td></tr>
     </table>`,
     "20px 32px 8px",
@@ -190,7 +195,7 @@ function renderAgenda(block: Extract<NewsletterBlock, { type: "agenda" }>, ctx: 
   const rows = items
     .map((e) => {
       const d = eventDay(e.date);
-      const bookable = e.hasTicketing || (block.showCodes && !!e.code);
+      const bookable = e.bookable || (block.showCodes && !!e.code);
       const dateBg = bookable ? C.brown : "#FEE6B8";
       const dateFg = bookable ? "#FFFFFF" : C.dark;
       const dow = d.toLocaleDateString("fr-FR", { weekday: "short" }).toUpperCase();

@@ -3,7 +3,7 @@ import { db } from "@/db/client";
 import type { Tables } from "@/db/types";
 import { getImageUrl } from "@/config";
 import { DEFAULT_MEMBERSHIP_URL, DEFAULT_SHOP_URL } from "@/hooks/useSiteSettings";
-import { getHelloAssoFormUrl, type TicketingInfo } from "@/lib/ticketing";
+import { getHelloAssoFormUrl } from "@/lib/ticketing";
 import { todayISO } from "@/lib/eventDates";
 import { parseRegularMeetups } from "@/lib/regularMeetups";
 import type { NlEvent, RenderContext } from "./render";
@@ -69,7 +69,7 @@ export function useNewsletterContext() {
       const [events, codes, articles, partners, settings] = await Promise.all([
         db
           .from("events")
-          .select("id, title, slug, date, time, location, image, description, helloasso_form_slug, helloasso_form_type")
+          .select("id, title, slug, date, time, location, image, description, helloasso_form_slug, helloasso_form_type, registration_url")
           .eq("published", true)
           .gte("date", sinceISO)
           .order("date"),
@@ -91,10 +91,11 @@ export function useNewsletterContext() {
         location: e.location,
         image: e.image,
         description: e.description,
-        hasTicketing: !!e.helloasso_form_slug,
+        bookable: !!e.helloasso_form_slug || !!e.registration_url?.trim(),
+        pageUrl: `${origin}/events/${encodeURIComponent(e.slug)}`,
         bookingUrl: e.helloasso_form_slug
-          ? getHelloAssoFormUrl(e as unknown as TicketingInfo)
-          : `${origin}/events/${encodeURIComponent(e.slug)}`,
+          ? getHelloAssoFormUrl(e)
+          : e.registration_url?.trim() || `${origin}/events/${encodeURIComponent(e.slug)}`,
         code: codeOf.get(e.id) ?? null,
       }));
       return {
